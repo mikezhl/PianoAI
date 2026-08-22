@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "engines": [
+    {
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.1.0",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      }
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import { defineConfig, loadEnv } from "vite";
 const MUSICXML_LIBRARY_MODULE_ID = "virtual:musicxml-library";
 const RESOLVED_MUSICXML_LIBRARY_MODULE_ID = `\0${MUSICXML_LIBRARY_MODULE_ID}`;
 const LOCAL_REFERENCE_AUDIO_PREFIX = "__reference_audio__";
+const LOCAL_RENDERED_PERFORMANCE_PREFIX = "__rendered_performance__";
 const DEFAULT_DEVELOPMENT_REFERENCE_AUDIO_BASE_URL = "https://assets.piano.2226.love/";
 const SCORE_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const REFERENCE_AUDIO_EXTENSION_RE = /\.(?:m4a|mp3|wav|flac|ogg)$/i;
@@ -36,6 +37,19 @@ interface ScoreCatalog {
 interface ReferenceAudioCatalog {
   schemaVersion: string;
   references: Array<{
+    interpretationId: string;
+    audio: {
+      fileName: string;
+      objectKey: string;
+      sha256: string;
+      format: string;
+    };
+  }>;
+}
+
+interface RenderedPerformanceAudioCatalog {
+  schemaVersion: string;
+  renders: Array<{
     interpretationId: string;
     audio: {
       fileName: string;
@@ -102,9 +116,11 @@ function projectPaths(root: string) {
     analysisDirectory: path.join(dataDirectory, "analyses"),
     performanceDirectory: path.join(dataDirectory, "performances"),
     performanceCatalogPath: path.join(dataDirectory, "performances", "catalog.json"),
+    renderedPerformanceCatalogPath: path.join(dataDirectory, "performances", "rendered-catalog.json"),
     interpretationDirectory: path.join(dataDirectory, "performances", "interpretations"),
     pianoDirectory: path.join(root, "src", "assets", "piano", "salamander-v8"),
     referenceAudioDirectory: path.join(root, "assets", "reference-audio"),
+    renderedPerformanceAudioDirectory: path.join(root, "assets", "rendered-performance"),
   };
 }
 
@@ -165,6 +181,14 @@ function readReferenceCatalog(root: string): ReferenceAudioCatalog {
   return catalog;
 }
 
+function readRenderedPerformanceCatalog(root: string): RenderedPerformanceAudioCatalog {
+  const catalog = readJson<RenderedPerformanceAudioCatalog>(projectPaths(root).renderedPerformanceCatalogPath);
+  if (catalog.schemaVersion !== "1.0.0" || !Array.isArray(catalog.renders)) {
+    throw new Error("data/performances/rendered-catalog.json 格式不受支持");
+  }
+  return catalog;
+}
+
 async function canonicalScoreXmlHash(filePath: string): Promise<string> {
   const zip = await JSZip.loadAsync(readFileSync(filePath));
   const container = zip.file("META-INF/container.xml");
@@ -208,6 +232,10 @@ function runtimeAssets(root: string): RuntimeAsset[] {
     { fileName: "data/catalog.json", sourcePath: directories.scoreCatalogPath },
     { fileName: "data/agent-guide.txt", sourcePath: directories.agentGuidePath },
     { fileName: "data/performances/catalog.json", sourcePath: directories.performanceCatalogPath },
+    {
+      fileName: "data/performances/rendered-catalog.json",
+      sourcePath: directories.renderedPerformanceCatalogPath,
+    },
     ...scores.flatMap((item) => [
       {
         fileName: `data/scores/${item.scoreId}.mxl`,
@@ -369,6 +397,29 @@ function readReferencedAudioFiles(root: string, validateHash: boolean): Referenc
   return [...files.values()].sort((left, right) => left.fileName.localeCompare(right.fileName));
 }
 
+function readRenderedPerformanceAudioFiles(root: string, validateHash: boolean): ReferencedAudioFile[] {
+  const directories = projectPaths(root);
+  const files = new Map<string, ReferencedAudioFile>();
+  for (const render of readRenderedPerformanceCatalog(root).renders) {
+    const { fileName, objectKey, sha256 } = render.audio;
+    if (
+      path.basename(fileName) !== fileName
+      || !REFERENCE_AUDIO_EXTENSION_RE.test(fileName)
+      || objectKey !== `rendered-performance/${sha256.toLowerCase()}${path.extname(fileName).toLowerCase()}`
+    ) {
+      throw new Error(`标准化演绎音频身份无效：${render.interpretationId}`);
+    }
+    const sourcePath = path.join(directories.renderedPerformanceAudioDirectory, fileName);
+    if (!existsSync(sourcePath)) {
+      if (validateHash) throw new Error(`标准化演绎音频文件不存在：${fileName}`);
+    } else if (validateHash && plainSha256(sourcePath) !== sha256) {
+      throw new Error(`标准化演绎音频校验失败：${fileName}`);
+    }
+    files.set(fileName, { fileName, objectKey, sourcePath });
+  }
+  return [...files.values()].sort((left, right) => left.fileName.localeCompare(right.fileName));
+}
+
 export function resolveReferenceAudioRequest(
   audio: ReferencedAudioFile,
   remoteBaseUrl: string,
@@ -392,6 +443,7 @@ function referenceAudioPlugin(localBuild: boolean, developmentRemoteBaseUrl: str
   let base = "/";
   let outDirectory = "";
   let audioByFileName = new Map<string, ReferencedAudioFile>();
+  let renderedAudioByFileName = new Map<string, ReferencedAudioFile>();
 
   return {
     name: "pianoai-reference-audio",
@@ -402,15 +454,22 @@ function referenceAudioPlugin(localBuild: boolean, developmentRemoteBaseUrl: str
       if (config.command === "serve" || localBuild) {
         audioByFileName = new Map(readReferencedAudioFiles(root, localBuild)
           .map((file) => [file.fileName, file]));
+        renderedAudioByFileName = new Map(readRenderedPerformanceAudioFiles(root, localBuild)
+          .map((file) => [file.fileName, file]));
       }
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
         const requestedPath = requestAssetPath(req.url, base);
-        const prefix = `${LOCAL_REFERENCE_AUDIO_PREFIX}/`;
-        const fileName = requestedPath?.startsWith(prefix) ? requestedPath.slice(prefix.length) : "";
-        const audio = audioByFileName.get(fileName);
+        const referencePrefix = `${LOCAL_REFERENCE_AUDIO_PREFIX}/`;
+        const renderedPrefix = `${LOCAL_RENDERED_PERFORMANCE_PREFIX}/`;
+        const isReference = requestedPath?.startsWith(referencePrefix) ?? false;
+        const isRendered = requestedPath?.startsWith(renderedPrefix) ?? false;
+        const fileName = isReference
+          ? requestedPath!.slice(referencePrefix.length)
+          : isRendered ? requestedPath!.slice(renderedPrefix.length) : "";
+        const audio = isReference ? audioByFileName.get(fileName) : renderedAudioByFileName.get(fileName);
         if (!audio) return next();
 
         const source = resolveReferenceAudioRequest(
@@ -458,6 +517,11 @@ function referenceAudioPlugin(localBuild: boolean, developmentRemoteBaseUrl: str
       mkdirSync(targetDirectory, { recursive: true });
       for (const audio of audioByFileName.values()) {
         copyFileSync(audio.sourcePath, path.join(targetDirectory, audio.fileName));
+      }
+      const renderedTargetDirectory = path.join(outDirectory, LOCAL_RENDERED_PERFORMANCE_PREFIX);
+      mkdirSync(renderedTargetDirectory, { recursive: true });
+      for (const audio of renderedAudioByFileName.values()) {
+        copyFileSync(audio.sourcePath, path.join(renderedTargetDirectory, audio.fileName));
       }
     },
   };

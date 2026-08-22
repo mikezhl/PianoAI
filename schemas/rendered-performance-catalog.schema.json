@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pianoai.local/schema/rendered-performance-catalog-1.0.0.json",
+  "title": "PianoAI Rendered Performance Catalog",
+  "type": "object",
+  "required": ["schemaVersion", "renders"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "renders": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/render" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["name", "version", "license"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "license": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "audio": {
+      "type": "object",
+      "required": ["fileName", "objectKey", "sha256", "durationUs", "format", "sampleRate", "channels", "storage"],
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+\\.(m4a|mp3|wav|flac|ogg)$"
+        },
+        "objectKey": {
+          "type": "string",
+          "pattern": "^rendered-performance/[0-9a-f]{64}\\.(m4a|mp3|wav|flac|ogg)$"
+        },
+        "sha256": { "type": "string", "pattern": "^[0-9A-F]{64}$" },
+        "durationUs": { "type": "integer", "exclusiveMinimum": 0 },
+        "format": { "type": "string", "minLength": 1 },
+        "sampleRate": { "type": "integer", "exclusiveMinimum": 0 },
+        "channels": { "type": "integer", "minimum": 1 },
+        "storage": { "const": "cloudflare-r2" }
+      },
+      "additionalProperties": false
+    },
+    "render": {
+      "type": "object",
+      "required": [
+        "interpretationId",
+        "engineId",
+        "rendererVersion",
+        "interpretationSha256",
+        "sampleManifestSha256",
+        "source",
+        "audio"
+      ],
+      "properties": {
+        "interpretationId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "engineId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "rendererVersion": { "type": "string", "minLength": 1 },
+        "interpretationSha256": { "type": "string", "pattern": "^sha256:[0-9A-F]{64}$" },
+        "sampleManifestSha256": { "type": "string", "pattern": "^sha256:[0-9A-F]{64}$" },
+        "source": { "$ref": "#/$defs/source" },
+        "audio": { "$ref": "#/$defs/audio" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

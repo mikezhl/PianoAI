@@ -128,6 +128,7 @@ function realizationPlaybackNote(
     scoreTick,
     scoreGroupId,
     onsetUs: realization.onsetUs,
+    keyOffsetUs: Math.max(realization.onsetUs + 40_000, realization.releaseUs),
     offsetUs: Math.max(
       realization.onsetUs + 40_000,
       pedalReleaseUs ?? realization.releaseUs,
@@ -314,6 +315,7 @@ export function buildInterpretationPlaybackNotes(
           scoreTick: scoreNote.absoluteTick,
           scoreGroupId,
           onsetUs: onsetUs + event.offsetTicks * scaleUsPerTick,
+          keyOffsetUs: onsetUs + (event.offsetTicks + event.durationTicks) * scaleUsPerTick,
           offsetUs: onsetUs + (event.offsetTicks + event.durationTicks) * scaleUsPerTick,
           velocity: policy.dynamics && expressionTrusted ? playbackVelocity(expression) : 0.58,
           synthesized: true,
@@ -325,12 +327,17 @@ export function buildInterpretationPlaybackNotes(
       const boundedOffsetUs = mappedRangeEndUs == null
         ? offsetUs
         : Math.min(offsetUs, mappedRangeEndUs + 1_500_000);
+      const boundedKeyOffsetUs = Math.min(
+        Math.max(onsetUs + 40_000, keyUpUs),
+        boundedOffsetUs,
+      );
       return [{
         id: `standardized:${interpretation.interpretationId}:${refId}:${index}`,
         pitch: scoreNote.midi,
         scoreTick: scoreNote.absoluteTick,
         scoreGroupId,
         onsetUs,
+        keyOffsetUs: boundedKeyOffsetUs,
         offsetUs: boundedOffsetUs,
         velocity: policy.dynamics && expressionTrusted ? playbackVelocity(expression) : 0.58,
         synthesized: !usesReferenceGroupOnset || !useReferenceDuration,
@@ -342,6 +349,7 @@ export function buildInterpretationPlaybackNotes(
     .map((note) => ({
       ...note,
       onsetUs: Math.round(note.onsetUs),
+      keyOffsetUs: Math.round(note.keyOffsetUs ?? note.offsetUs),
       offsetUs: Math.round(mappedRangeEndUs == null
         ? note.offsetUs
         : Math.min(note.offsetUs, mappedRangeEndUs + 1_500_000)),

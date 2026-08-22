@@ -178,8 +178,22 @@ const analysis = {
   sections: [{ id: "A", label: "A", kind: "theme", range }],
 } as unknown as ScoreAnalysis;
 let topbarTarget: HTMLDivElement;
-let scheduledAnimationFrame: FrameRequestCallback | null;
 let referenceFixtures: ReferenceInterpretation[];
+let playingMedia: WeakSet<HTMLMediaElement>;
+
+function installMemoryLocalStorage(): void {
+  if (window.localStorage) return;
+  const values = new Map<string, string>();
+  const storage: Storage = {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => { values.delete(key); },
+    setItem: (key, value) => { values.set(key, String(value)); },
+  };
+  Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
+}
 
 function reference(id: string, performerName: string, durationUs: number): ReferenceInterpretation {
   return {
@@ -191,6 +205,7 @@ function reference(id: string, performerName: string, durationUs: number): Refer
     evidenceId: id,
     source: { title: id, url: `https://example.com/${id}`, kind: "original-recording" },
     audio: { url: `/audio/${id}.m4a`, fileName: `${id}.m4a`, objectKey: `reference-audio/${"b".repeat(64)}.m4a`, sha256: "B".repeat(64), durationUs, format: "audio/mp4", sampleRate: 48_000, channels: 2, storage: "cloudflare-r2" },
+    renderedAudio: { url: `/rendered/${id}.m4a`, fileName: `${id}-rendered.m4a`, objectKey: `rendered-performance/${"c".repeat(64)}.m4a`, sha256: "C".repeat(64), durationUs: durationUs + 1_500_000, format: "audio/mp4", sampleRate: 44_100, channels: 2, storage: "cloudflare-r2" },
     timeMap: [
       { scorePosition: range.start, timeUs: 0, confidence: 0.9 },
       { scorePosition: range.end, timeUs: durationUs, confidence: 0.9 },
@@ -263,29 +278,36 @@ function InteractiveWorkspace({ scoreData = score }: { scoreData?: ScoreData }) 
 }
 
 beforeEach(() => {
+  installMemoryLocalStorage();
   window.localStorage.clear();
   document.getElementById("performance-topbar-controls")?.remove();
   topbarTarget = document.createElement("div");
   topbarTarget.id = "performance-topbar-controls";
   document.body.appendChild(topbarTarget);
-  scheduledAnimationFrame = null;
   audioMocks.cancelScheduledPlayback.mockReset();
   audioMocks.playGroups.mockReset();
   audioMocks.playPerformanceNotes.mockReset().mockResolvedValue(500);
   vi.spyOn(performance, "now").mockReturnValue(1_000);
-  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+  playingMedia = new WeakSet();
+  vi.spyOn(HTMLMediaElement.prototype, "readyState", "get")
+    .mockReturnValue(HTMLMediaElement.HAVE_METADATA);
+  vi.spyOn(HTMLMediaElement.prototype, "paused", "get")
+    .mockImplementation(function (this: HTMLMediaElement) { return !playingMedia.has(this); });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+    playingMedia.add(this);
+    return Promise.resolve();
+  });
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
+    playingMedia.delete(this);
+  });
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => undefined);
-  vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
-    scheduledAnimationFrame = callback;
-    return 1;
-  }));
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   referenceFixtures = [reference("one", "Pianist One", 1_000_000), reference("two", "Pianist Two", 1_200_000)];
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
     if (url.endsWith("/data/performances/catalog.json")) {
-      const catalogEntries = referenceFixtures.map(({ schemaVersion: _schema, timeMap: _timeMap, noteExpressions: _notes, pedals: _pedals, generation: _generation, ...entry }) => {
+      const catalogEntries = referenceFixtures.map(({ schemaVersion: _schema, timeMap: _timeMap, noteExpressions: _notes, pedals: _pedals, generation: _generation, renderedAudio: _renderedAudio, ...entry }) => {
         const { url: _audioUrl, ...audio } = entry.audio;
         return { ...entry, audio };
       });
@@ -293,6 +315,20 @@ beforeEach(() => {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
+    }
+    if (url.endsWith("/data/performances/rendered-catalog.json")) {
+      return new Response(JSON.stringify({
+        schemaVersion: "1.0.0",
+        renders: referenceFixtures.flatMap((fixture) => fixture.renderedAudio ? [{
+          interpretationId: fixture.interpretationId,
+          engineId: "test-engine",
+          rendererVersion: "1.0.0",
+          interpretationSha256: `sha256:${"D".repeat(64)}`,
+          sampleManifestSha256: `sha256:${"E".repeat(64)}`,
+          source: { name: "test", version: "1", license: "MIT" },
+          audio: (({ url: _url, ...audio }) => audio)(fixture.renderedAudio),
+        }] : []),
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     const detail = referenceFixtures.find((candidate) => url.endsWith(`/data/performances/interpretations/${candidate.interpretationId}.json`));
     return new Response(JSON.stringify(detail && {
@@ -308,7 +344,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  topbarTarget.remove();
+  topbarTarget?.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -319,9 +355,9 @@ describe("PerformanceWorkspace", () => {
     const root = createRoot(container);
     await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
     await vi.waitFor(() => {
-      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-count")).toBe("2");
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
     });
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
     const referenceMenu = topbarTarget.querySelector('button[aria-label="专业演绎"]') as HTMLButtonElement;
     expect(referenceMenu.textContent).toContain("Pianist One");
     await act(async () => referenceMenu.click());
@@ -377,6 +413,24 @@ describe("PerformanceWorkspace", () => {
     expect(container.querySelector(".performance-menu")).toBeNull();
     expect(topbarTarget.querySelectorAll(".performance-menu")).toHaveLength(1);
     expect(container.querySelector(".performance-tempo-display")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("没有预渲染记录时明确禁用标准化演绎且不回退到浏览器合成", async () => {
+    referenceFixtures = referenceFixtures.map((fixture) => ({ ...fixture, renderedAudio: undefined }));
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    expect((container.querySelector('button[aria-label="选择标准化演绎"]') as HTMLButtonElement).disabled)
+      .toBe(true);
+    expect((container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement).disabled)
+      .toBe(true);
+    expect(container.querySelector('audio[data-playback-source="standardized"]')).toBeNull();
+    expect(audioMocks.playPerformanceNotes).not.toHaveBeenCalled();
     await act(async () => root.unmount());
   });
 
@@ -490,11 +544,13 @@ describe("PerformanceWorkspace", () => {
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-follow-active")).toBe("false");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-show-active-cursor")).toBe("true");
     await act(async () => playButton.click());
-    expect(audioMocks.playPerformanceNotes).toHaveBeenCalledTimes(1);
-    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({ startOffsetMs: 0 });
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    expect(standardizedAudio.currentTime).toBe(0);
     expect(playButton.getAttribute("aria-label")).toBe("暂停标准化演绎");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-follow-active")).toBe("true");
-    await act(async () => scheduledAnimationFrame?.(1_310));
+    standardizedAudio.currentTime = 0.25;
+    await act(async () => standardizedAudio.dispatchEvent(new Event("timeupdate")));
     expect(Number(progress.value)).toBe(250);
     await act(async () => playButton.click());
     await act(async () => {
@@ -504,8 +560,9 @@ describe("PerformanceWorkspace", () => {
     expect(container.querySelector(".performance-playback-progress .playback-progress-time")?.textContent).toBe("0:01");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-active-groups")).toBe("group-2");
     await act(async () => playButton.click());
-    expect(audioMocks.playPerformanceNotes.mock.calls[1][1]).toEqual({ startOffsetMs: 750 });
-    expect((container.querySelector("audio") as HTMLAudioElement).src).toContain("/__reference_audio__/one.m4a");
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
+    expect(standardizedAudio.currentTime).toBeCloseTo(0.75, 3);
+    expect(standardizedAudio.src).toContain("/__rendered_performance__/one-rendered.m4a");
     await act(async () => root.unmount());
   });
 
@@ -523,8 +580,9 @@ describe("PerformanceWorkspace", () => {
 
     const playButton = container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement;
     await act(async () => playButton.click());
-    await act(async () => scheduledAnimationFrame?.(1_310));
-    vi.mocked(performance.now).mockReturnValue(1_310);
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    standardizedAudio.currentTime = 0.25;
+    await act(async () => standardizedAudio.dispatchEvent(new Event("timeupdate")));
     await act(async () => playButton.click());
     expect(Number((container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement).value)).toBe(250);
 
@@ -556,13 +614,14 @@ describe("PerformanceWorkspace", () => {
     });
 
     await act(async () => (container.querySelector('button[aria-label="播放标准化演绎"]') as HTMLButtonElement).click());
-    await act(async () => scheduledAnimationFrame?.(1_310));
-    vi.mocked(performance.now).mockReturnValue(1_310);
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    standardizedAudio.currentTime = 0.25;
+    await act(async () => standardizedAudio.dispatchEvent(new Event("timeupdate")));
     await act(async () => (container.querySelector('button[aria-label="选择原始录音"]') as HTMLButtonElement).click());
 
-    const audio = container.querySelector("audio") as HTMLAudioElement;
+    const audio = container.querySelector('audio[data-playback-source="original"]') as HTMLAudioElement;
     await act(async () => audio.dispatchEvent(new Event("loadedmetadata")));
-    await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
     expect(audio.currentTime).toBeCloseTo(0.25, 3);
 
     await act(async () => (container.querySelector('button[aria-label="选择机械原谱"]') as HTMLButtonElement).click());
@@ -615,7 +674,7 @@ describe("PerformanceWorkspace", () => {
     expect(originalAction.closest(".performance-playback-actions")).not.toBeNull();
     await act(async () => originalAction.click());
     await act(async () => (container.querySelector('button[aria-label="播放原始录音"]') as HTMLButtonElement).click());
-    const audio = container.querySelector("audio") as HTMLAudioElement;
+    const audio = container.querySelector('audio[data-playback-source="original"]') as HTMLAudioElement;
     await act(async () => audio.dispatchEvent(new Event("loadedmetadata")));
     await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
 
@@ -626,7 +685,7 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
-  it("等待原始录音元数据时切换演奏者不会启动失效的播放任务", async () => {
+  it("切换演奏者会作废上一条原始录音的播放任务", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
@@ -637,7 +696,7 @@ describe("PerformanceWorkspace", () => {
     const referenceMenu = topbarTarget.querySelector('button[aria-label="专业演绎"]') as HTMLButtonElement;
     await act(async () => (container.querySelector('button[aria-label="选择原始录音"]') as HTMLButtonElement).click());
     await act(async () => (container.querySelector('button[aria-label="播放原始录音"]') as HTMLButtonElement).click());
-    const audio = container.querySelector("audio") as HTMLAudioElement;
+    const audio = container.querySelector('audio[data-playback-source="original"]') as HTMLAudioElement;
 
     await act(async () => referenceMenu.click());
     const secondReference = Array.from(topbarTarget.querySelectorAll(".performance-menu-option"))
@@ -645,7 +704,8 @@ describe("PerformanceWorkspace", () => {
     await act(async () => secondReference.click());
     await act(async () => audio.dispatchEvent(new Event("loadedmetadata")));
 
-    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('button[aria-label="播放原始录音"]')).not.toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -677,8 +737,9 @@ describe("PerformanceWorkspace", () => {
     expect(Number(progress.max)).toBeGreaterThan(1);
     expect(playButton.disabled).toBe(false);
     await act(async () => playButton.click());
-    expect((audioMocks.playPerformanceNotes.mock.calls[0][0] as Array<{ scoreGroupId: string }>)
-      .map((note) => note.scoreGroupId)).toEqual(["group", "group-2", "group-3"]);
+    expect((container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement).currentTime)
+      .toBe(0);
+    expect(audioMocks.playPerformanceNotes).not.toHaveBeenCalled();
     await act(async () => root.unmount());
   });
 
@@ -693,11 +754,9 @@ describe("PerformanceWorkspace", () => {
     const progress = container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement;
     expect(Number(progress.max)).toBeCloseTo(1_000, 0);
     expect(Number(progress.value)).toBeCloseTo(1_000 / 3, 0);
-    audioMocks.playPerformanceNotes.mockClear();
     await act(async () => (container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement).click());
-    expect((audioMocks.playPerformanceNotes.mock.calls[0][0] as Array<{ scoreGroupId: string }>)
-      .map((note) => note.scoreGroupId)).toEqual(["group", "group-2", "group-3"]);
-    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]?.startOffsetMs).toBeCloseTo(1_000 / 3, 0);
+    expect((container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement).currentTime)
+      .toBeCloseTo(1 / 3, 2);
     await act(async () => root.unmount());
   });
 
@@ -713,11 +772,9 @@ describe("PerformanceWorkspace", () => {
     const progress = container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement;
     expect(Number(progress.max)).toBeCloseTo(1_000, 0);
     expect(Number(progress.value)).toBeCloseTo(1_000 / 3, 0);
-    audioMocks.playPerformanceNotes.mockClear();
     await act(async () => (container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement).click());
-    expect((audioMocks.playPerformanceNotes.mock.calls[0][0] as Array<{ scoreGroupId: string }>)
-      .map((note) => note.scoreGroupId)).toEqual(["group", "group-2", "group-3"]);
-    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]?.startOffsetMs).toBeCloseTo(1_000 / 3, 0);
+    expect((container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement).currentTime)
+      .toBeCloseTo(1 / 3, 2);
     await act(async () => root.unmount());
   });
 
@@ -737,9 +794,8 @@ describe("PerformanceWorkspace", () => {
     expect(Number(progress.max)).toBeCloseTo(2_000 / 3, 0);
     expect(Number(progress.value)).toBe(0);
     await act(async () => (container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement).click());
-    expect((audioMocks.playPerformanceNotes.mock.calls[0][0] as Array<{ scoreGroupId: string }>)
-      .map((note) => note.scoreGroupId)).toEqual(["group-2", "group-3"]);
-    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({ startOffsetMs: 0 });
+    expect((container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement).currentTime)
+      .toBeCloseTo(1 / 3, 2);
     await act(async () => root.unmount());
   });
 
@@ -759,7 +815,7 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
-  it("标准化演绎播放中改变选区会取消已经调度的音频", async () => {
+  it("标准化演绎播放中改变选区会立即暂停流式音频", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
@@ -767,7 +823,8 @@ describe("PerformanceWorkspace", () => {
       expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
     });
     await act(async () => (container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement).click());
-    audioMocks.cancelScheduledPlayback.mockClear();
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    expect(playingMedia.has(standardizedAudio)).toBe(true);
 
     await act(async () => root.render(createElement(PerformanceWorkspace, {
       ...workspaceProps(),
@@ -775,7 +832,7 @@ describe("PerformanceWorkspace", () => {
       selection: { range: { startTick: 240, endTick: 240, hands: ["right"] }, loopIndex: 0 },
     })));
 
-    expect(audioMocks.cancelScheduledPlayback).toHaveBeenCalledTimes(1);
+    expect(playingMedia.has(standardizedAudio)).toBe(false);
     await act(async () => root.unmount());
   });
 

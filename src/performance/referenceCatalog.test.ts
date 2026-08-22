@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadReferenceCatalogEntries, loadReferenceInterpretation, referenceAudioUrl } from "./referenceCatalog";
+import {
+  loadReferenceCatalogEntries,
+  loadReferenceInterpretation,
+  referenceAudioUrl,
+  renderedPerformanceAudioUrl,
+} from "./referenceCatalog";
 import type { ReferenceInterpretationCatalogEntry, ScoreInterpretation } from "./types";
 
 const scoreIdentity = { scoreId: "score", sourceHash: "hash", identitySource: "library-source" as const };
@@ -41,24 +46,49 @@ const detail = {
     coverage: { scoreNotes: 1, matchedNotes: 1, ornamentGestures: 0, uncertainNotes: 0, extraEvents: 0, scoreCoverage: 1, performanceCoverage: 1 },
   },
 } satisfies ScoreInterpretation;
+const renderedAudio = {
+  fileName: "reference-rendered.m4a",
+  objectKey: `rendered-performance/${"c".repeat(64)}.m4a`,
+  sha256: "C".repeat(64),
+  durationUs: 5_000_000,
+  format: "audio/mp4",
+  sampleRate: 44_100,
+  channels: 2,
+  storage: "cloudflare-r2" as const,
+};
+const renderedCatalog = {
+  schemaVersion: "1.0.0",
+  renders: [{
+    interpretationId: "reference",
+    engineId: "test-engine",
+    rendererVersion: "1.0.0",
+    interpretationSha256: `sha256:${"A".repeat(64)}`,
+    sampleManifestSha256: `sha256:${"B".repeat(64)}`,
+    source: { name: "test", version: "1", license: "MIT" },
+    audio: renderedAudio,
+  }],
+};
 
 describe("reference catalog", () => {
   it("loads the lightweight catalog before the selected interpretation detail", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ schemaVersion: "2.1.0", references: [catalogReference] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(renderedCatalog), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(detail), { status: 200 })));
     try {
       const entries = await loadReferenceCatalogEntries(scoreIdentity);
       expect(entries).toHaveLength(1);
       expect(entries[0].performerName).toBe("Pianist");
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(entries[0].renderedAudio?.url).toBe("/__rendered_performance__/reference-rendered.m4a");
+      expect(fetch).toHaveBeenCalledTimes(2);
 
       const loaded = await loadReferenceInterpretation(entries[0]);
       expect(loaded.noteExpressions[0].onsetUs).toBe(100_000);
       expect(loaded.performerName).toBe("Pianist");
       expect(loaded.timeMap).toHaveLength(3);
       expect(loaded.audio.url).toBe("/__reference_audio__/reference.m4a");
-      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(loaded.renderedAudio?.url).toBe("/__rendered_performance__/reference-rendered.m4a");
+      expect(fetch).toHaveBeenCalledTimes(3);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -67,5 +97,7 @@ describe("reference catalog", () => {
   it("resolves content-addressed R2 object URLs for online builds", () => {
     expect(referenceAudioUrl(catalogReference.audio, "https://media.example.com/root/"))
       .toBe(`https://media.example.com/root/reference-audio/${"a".repeat(64)}.m4a`);
+    expect(renderedPerformanceAudioUrl(renderedAudio, "https://media.example.com/root/"))
+      .toBe(`https://media.example.com/root/rendered-performance/${"c".repeat(64)}.m4a`);
   });
 });

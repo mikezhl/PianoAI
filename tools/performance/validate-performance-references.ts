@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../../src/performance/interpretation";
 import { buildInterpretationPlaybackNotes } from "../../src/performance/interpretationPlayback";
 import type {
+  RenderedPerformanceCatalog,
   ReferenceInterpretationCatalog,
   ScoreInterpretation,
 } from "../../src/performance/types";
@@ -26,6 +28,9 @@ import {
   evaluationPath,
   interpretationPath,
   performanceCatalogPath,
+  renderedPerformanceCatalogPath,
+  renderedPerformanceAudioDirectory,
+  renderEngineRegistryPath,
   schemaDirectory,
   scoreCatalogPath,
   scorePath,
@@ -37,22 +42,44 @@ const analysisManifest = JSON.parse(readFileSync(scoreCatalogPath, "utf8")) as {
 const catalog = JSON.parse(
   readFileSync(performanceCatalogPath, "utf8"),
 ) as ReferenceInterpretationCatalog;
+const renderedCatalog = JSON.parse(
+  readFileSync(renderedPerformanceCatalogPath, "utf8"),
+) as RenderedPerformanceCatalog;
+const renderEngineRegistry = JSON.parse(readFileSync(renderEngineRegistryPath, "utf8")) as {
+  schemaVersion: string;
+  engines: Array<{
+    engineId: string;
+    rendererVersion: string;
+    sampleManifestSha256: string;
+    source: { name: string; version: string; license: string };
+  }>;
+};
 const interpretationSchema = JSON.parse(
   readFileSync(`${schemaDirectory}/score-interpretation.schema.json`, "utf8"),
 );
 const catalogSchema = JSON.parse(
   readFileSync(`${schemaDirectory}/reference-interpretation-catalog.schema.json`, "utf8"),
 );
+const renderedCatalogSchema = JSON.parse(
+  readFileSync(`${schemaDirectory}/rendered-performance-catalog.schema.json`, "utf8"),
+);
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const validateInterpretation = ajv.compile(interpretationSchema);
 const validateCatalog = ajv.compile(catalogSchema);
+const validateRenderedCatalog = ajv.compile(renderedCatalogSchema);
 
 if (!validateCatalog(catalog)) {
   throw new Error(`performance catalog schema mismatch: ${JSON.stringify(validateCatalog.errors)}`);
 }
+if (!validateRenderedCatalog(renderedCatalog)) {
+  throw new Error(
+    `rendered performance catalog schema mismatch: ${JSON.stringify(validateRenderedCatalog.errors)}`,
+  );
+}
 
 const scores = new Map(analysisManifest.items.map((item) => [item.scoreId, item]));
 const interpretationIds = new Set<string>();
+const standardizedPlaybackEndByInterpretation = new Map<string, number>();
 for (const reference of catalog.references) {
   if (interpretationIds.has(reference.interpretationId)) {
     throw new Error(`duplicate reference ${reference.interpretationId}`);
@@ -233,6 +260,86 @@ for (const reference of catalog.references) {
   if (Math.max(...playbackNotes.map((note) => note.offsetUs)) > reference.audio.durationUs) {
     throw new Error(`standardized playback exceeds audio duration ${reference.interpretationId}`);
   }
+  standardizedPlaybackEndByInterpretation.set(
+    reference.interpretationId,
+    Math.max(...playbackNotes.map((note) => note.offsetUs)),
+  );
 }
 
-console.log(`Performance reference validation passed: ${catalog.references.length} reference(s)`);
+const renderedInterpretationIds = new Set<string>();
+const renderedAudioHashes = new Set<string>();
+if (renderEngineRegistry.schemaVersion !== "1.0.0" || !Array.isArray(renderEngineRegistry.engines)) {
+  throw new Error("render engine registry version is not supported");
+}
+const renderEngines = new Map<string, (typeof renderEngineRegistry.engines)[number]>();
+for (const engine of renderEngineRegistry.engines) {
+  if (
+    renderEngines.has(engine.engineId)
+    || !/^[a-z0-9][a-z0-9._-]*$/.test(engine.engineId)
+    || !engine.rendererVersion
+    || !/^sha256:[0-9A-F]{64}$/.test(engine.sampleManifestSha256)
+    || !engine.source.name
+    || !engine.source.version
+    || !engine.source.license
+  ) {
+    throw new Error(`invalid or duplicate render engine identity ${engine.engineId}`);
+  }
+  renderEngines.set(engine.engineId, engine);
+}
+for (const render of renderedCatalog.renders) {
+  if (renderedInterpretationIds.has(render.interpretationId)) {
+    throw new Error(`duplicate rendered performance ${render.interpretationId}`);
+  }
+  renderedInterpretationIds.add(render.interpretationId);
+  if (!interpretationIds.has(render.interpretationId)) {
+    throw new Error(`rendered performance references unknown interpretation ${render.interpretationId}`);
+  }
+  const detailPath = interpretationPath(render.interpretationId);
+  if (canonicalTextSha256(detailPath) !== render.interpretationSha256) {
+    throw new Error(`rendered performance interpretation hash mismatch ${render.interpretationId}`);
+  }
+  const engine = renderEngines.get(render.engineId);
+  if (
+    engine?.rendererVersion !== render.rendererVersion
+    || engine.sampleManifestSha256 !== render.sampleManifestSha256
+    || JSON.stringify(engine.source) !== JSON.stringify(render.source)
+  ) {
+    throw new Error(`rendered performance engine identity mismatch ${render.interpretationId}`);
+  }
+  const extension = path.extname(render.audio.fileName).toLowerCase();
+  const expectedObjectKey = `rendered-performance/${render.audio.sha256.toLowerCase()}${extension}`;
+  if (render.audio.objectKey !== expectedObjectKey) {
+    throw new Error(`rendered performance object key mismatch ${render.interpretationId}`);
+  }
+  const expectedFormat = new Map([
+    [".m4a", "audio/mp4"],
+    [".mp3", "audio/mpeg"],
+    [".wav", "audio/wav"],
+    [".flac", "audio/flac"],
+    [".ogg", "audio/ogg"],
+  ]).get(extension);
+  if (render.audio.format !== expectedFormat) {
+    throw new Error(`rendered performance format mismatch ${render.interpretationId}`);
+  }
+  if (renderedAudioHashes.has(render.audio.sha256)) {
+    throw new Error(`duplicate rendered performance audio hash ${render.interpretationId}`);
+  }
+  renderedAudioHashes.add(render.audio.sha256);
+  const localAudioPath = path.join(renderedPerformanceAudioDirectory, render.audio.fileName);
+  if (
+    existsSync(localAudioPath)
+    && createHash("sha256").update(readFileSync(localAudioPath)).digest("hex").toUpperCase()
+      !== render.audio.sha256
+  ) {
+    throw new Error(`local rendered performance audio hash mismatch ${render.interpretationId}`);
+  }
+  const playbackEndUs = standardizedPlaybackEndByInterpretation.get(render.interpretationId);
+  if (playbackEndUs == null || playbackEndUs > render.audio.durationUs) {
+    throw new Error(`rendered performance audio is shorter than its timeline ${render.interpretationId}`);
+  }
+}
+
+console.log(
+  `Performance reference validation passed: ${catalog.references.length} reference(s), `
+  + `${renderedCatalog.renders.length} rendered performance(s)`,
+);
