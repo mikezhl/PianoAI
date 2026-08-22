@@ -130,6 +130,7 @@ describe("buildInterpretationPlaybackNotes", () => {
       synthesized: false,
     });
     expect(notes[0].velocity).toBeCloseTo(0.55);
+    expect(notes[0].keyOffsetUs).toBeLessThan(notes[0].offsetUs);
     expect(notes[1]).toMatchObject({
       pitch: 62,
       scoreTick: 480,

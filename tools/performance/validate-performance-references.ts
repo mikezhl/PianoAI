@@ -222,7 +222,13 @@ for (const reference of catalog.references) {
   );
 
   const playbackNotes = buildInterpretationPlaybackNotes(score, fullRange, detail);
-  if (playbackNotes.length === 0 || playbackNotes.some((note) => note.offsetUs <= note.onsetUs)) {
+  if (
+    playbackNotes.length === 0
+    || playbackNotes.some((note) =>
+      note.keyOffsetUs == null
+      || note.keyOffsetUs <= note.onsetUs
+      || note.keyOffsetUs > note.offsetUs)
+  ) {
     throw new Error(`reference standardized playback is invalid ${reference.interpretationId}`);
   }
   const gestureGroupIds = new Set(score.noteGroups
