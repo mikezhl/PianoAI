@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "renders": [
+    {
+      "interpretationId": "chopin-ballade-op23-no1-krystian-zimerman-youtube-mxx-wcjv5u8",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.1.0",
+      "interpretationSha256": "sha256:6575D09ACB37EB3E5B4348A97720CD149B66B33D6D05B362FF1144BF6833FDDA",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op23-no1-krystian-zimerman-youtube-mxx-wcjv5u8.m4a",
+        "objectKey": "rendered-performance/0c528997f6888e2ec77679e06c5c9978ee34cfd40858409678a996a597ce4d01.m4a",
+        "sha256": "0C528997F6888E2EC77679E06C5C9978EE34CFD40858409678A996A597CE4D01",
+        "durationUs": 574036009,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    }
+  ]
+}

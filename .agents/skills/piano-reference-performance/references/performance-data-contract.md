@@ -10,6 +10,7 @@ source link or authorized local audio
   -> full-score synchronization
   -> offline evaluation
   -> browser-facing interpretation
+  -> offline rendered standardized performance
   -> comparative reports
   -> optional content-addressed R2 object
 ```
@@ -24,6 +25,8 @@ source link or authorized local audio
 | Model/alignment cache | `.cache/performance-tests/` | Rebuildable intermediate evidence | No |
 | Evaluation | `data/performances/evaluations/` | Offline alignment metrics and limitations | Yes, build-only |
 | Interpretation | `data/performances/interpretations/` | Browser-facing aligned expression data | Yes, runtime |
+| Rendered catalog | `data/performances/rendered-catalog.json` | Interpretation, render engine, sample manifest, and delivery-audio identity | Yes, runtime |
+| Rendered audio | `assets/rendered-performance/` | Streamable standardized-performance bytes | No |
 | Comparison reports | `.cache/reports/performance/` | Derived cross-reference summaries | No |
 
 Canonical score bytes own pitch, order, notation, and structural coordinates. Transcription owns acoustic candidates, not score truth. Never silently promote weak model output into an automatically validated dimension, and never add user practice assessment, personal audio, or MIDI performance fields to the reference interpretation schema.
@@ -36,6 +39,9 @@ Canonical score bytes own pitch, order, notation, and structural coordinates. Tr
 - `audio.objectKey` is content-addressed from the lowercase audio SHA-256 plus extension.
 - `generation.evaluationId` equals `interpretationId`.
 - `generation.evaluationSha256` hashes canonical LF text so Windows and POSIX checkouts agree.
+- `interpretationSha256` binds a rendered performance to the canonical LF interpretation text.
+- `engineId + rendererVersion + sampleManifestSha256` identifies the offline renderer and exact sample inventory.
+- Rendered `audio.objectKey` is content-addressed under `rendered-performance/` from the final delivery-audio SHA-256.
 
 ## Model boundary
 

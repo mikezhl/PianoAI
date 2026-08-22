@@ -125,6 +125,7 @@ describe("buildInterpretationPlaybackNotes", () => {
       scoreTick: 0,
       scoreGroupId: "g1",
       onsetUs: 100_000,
+      keyOffsetUs: 500_000,
       offsetUs: 700_000,
       synthesized: false,
     });
