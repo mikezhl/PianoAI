@@ -1,70 +1,16 @@
 import { NoteGroup, PlaybackEvent } from "../types";
 import type { RawMidiEvent } from "../types";
 import type { PerformancePlaybackNote } from "../performance/types";
-import { resolveAppAssetUrl } from "./appUrl";
 import { midiToName } from "./piano";
+import {
+  loadPianoInstrument,
+  type PianoInstrument,
+  type PianoProfile,
+} from "./pianoEngine";
 import { DEFAULT_PLAYBACK_BPM, ticksToSeconds } from "./playbackTiming";
 
-interface PianoSound {
-  label: string;
-  baseUrl: string;
-  urls: Record<string, string>;
-  volume: number;
-  release: number;
-}
-
-interface InstrumentLike {
-  volume: { value: number };
-  triggerAttack: (notes: string | string[], time?: string | number, velocity?: number) => void;
-  triggerRelease: (notes: string | string[], time?: string | number) => void;
-  triggerAttackRelease: (notes: string[], duration: string | number, time?: string | number) => void;
-  releaseAll?: () => void;
-  dispose?: () => void;
-}
-
-const salamanderUrls: Record<string, string> = {
-  A0: "A0v8.mp3",
-  A1: "A1v8.mp3",
-  A2: "A2v8.mp3",
-  A3: "A3v8.mp3",
-  A4: "A4v8.mp3",
-  A5: "A5v8.mp3",
-  A6: "A6v8.mp3",
-  A7: "A7v8.mp3",
-  C1: "C1v8.mp3",
-  C2: "C2v8.mp3",
-  C3: "C3v8.mp3",
-  C4: "C4v8.mp3",
-  C5: "C5v8.mp3",
-  C6: "C6v8.mp3",
-  C7: "C7v8.mp3",
-  C8: "C8v8.mp3",
-  "D#1": "Ds1v8.mp3",
-  "D#2": "Ds2v8.mp3",
-  "D#3": "Ds3v8.mp3",
-  "D#4": "Ds4v8.mp3",
-  "D#5": "Ds5v8.mp3",
-  "D#6": "Ds6v8.mp3",
-  "D#7": "Ds7v8.mp3",
-  "F#1": "Fs1v8.mp3",
-  "F#2": "Fs2v8.mp3",
-  "F#3": "Fs3v8.mp3",
-  "F#4": "Fs4v8.mp3",
-  "F#5": "Fs5v8.mp3",
-  "F#6": "Fs6v8.mp3",
-  "F#7": "Fs7v8.mp3",
-};
-
-const salamanderGrand: PianoSound = {
-  label: "Salamander Grand",
-  baseUrl: resolveAppAssetUrl("/audio/piano/salamander-v8/"),
-  urls: salamanderUrls,
-  volume: -8,
-  release: 1.4,
-};
-
-let samplerPromise: Promise<InstrumentLike> | null = null;
-let currentInstrument: InstrumentLike | null = null;
+const instrumentPromises = new Map<PianoProfile, Promise<PianoInstrument>>();
+let currentInstrument: PianoInstrument | null = null;
 let playbackGeneration = 0;
 let scheduledPlaybackTimers: number[] = [];
 let monitorOccurrenceId = 0;
@@ -74,6 +20,9 @@ export const PERFORMANCE_PLAYBACK_START_DELAY_MS = 60;
 
 export interface PerformancePlaybackOptions {
   startOffsetMs?: number;
+  pianoProfile?: PianoProfile;
+  pedals?: Array<{ timeUs: number; value: number }>;
+  reverbEnabled?: boolean;
 }
 
 interface MonitorActiveNote {
@@ -99,7 +48,11 @@ export function cancelScheduledPlayback(): void {
     window.clearTimeout(timer);
   }
   scheduledPlaybackTimers = [];
-  currentInstrument?.releaseAll?.();
+  if (currentInstrument?.stopImmediately) {
+    currentInstrument.stopImmediately();
+  } else {
+    currentInstrument?.releaseAll?.();
+  }
 }
 
 function beginPlaybackBatch(): number {
@@ -136,45 +89,18 @@ function scheduleAudioClockEvents<T>(
   scheduleWindow();
 }
 
-async function loadSampler(sound: PianoSound): Promise<InstrumentLike> {
-  const Tone = await import("tone");
-  await Tone.start();
-
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const limiter = new Tone.Limiter(-1).toDestination();
-    const sampler = new Tone.Sampler({
-      urls: sound.urls,
-      baseUrl: sound.baseUrl,
-      release: sound.release,
-      onload: () => {
-        settled = true;
-        resolve(sampler);
-      },
-      onerror: (error: unknown) => {
-        if (!settled) {
-          settled = true;
-          reject(error);
-        }
-      },
-    }).connect(limiter);
-
-    sampler.volume.value = sound.volume;
-  });
-}
-
-async function getInstrument(): Promise<InstrumentLike | null> {
-  if (!samplerPromise) {
-    samplerPromise = loadSampler(salamanderGrand);
+async function getInstrument(profile: PianoProfile = "legacy"): Promise<PianoInstrument | null> {
+  if (!instrumentPromises.has(profile)) {
+    instrumentPromises.set(profile, loadPianoInstrument(profile));
   }
 
   try {
-    const instrument = await samplerPromise;
+    const instrument = await instrumentPromises.get(profile)!;
     currentInstrument = instrument ?? null;
     return instrument ?? null;
   } catch (error) {
-    samplerPromise = null;
-    console.error(`Failed to load piano sound: ${salamanderGrand.label}`, error);
+    instrumentPromises.delete(profile);
+    console.error(`Failed to load piano sound: ${profile}`, error);
     return null;
   }
 }
@@ -325,7 +251,7 @@ export async function playPerformanceNotes(
 ): Promise<number> {
   if (notes.length === 0) return 0;
   const generation = beginPlaybackBatch();
-  const player = await getInstrument();
+  const player = await getInstrument(options.pianoProfile ?? "legacy");
   if (!player || generation !== playbackGeneration) return 0;
   const Tone = await import("tone");
   const completeTimeline = notes
@@ -342,6 +268,7 @@ export async function playPerformanceNotes(
     .map((note) => note.onsetUs < startUs ? { ...note, onsetUs: startUs } : note);
   if (ordered.length === 0) return 0;
   const startTime = Tone.now() + PERFORMANCE_PLAYBACK_START_DELAY_MS / 1000;
+  player.setHallEnabled?.(options.reverbEnabled ?? false, startTime);
   const notesByPitch = new Map<number, typeof ordered>();
   for (const note of ordered) {
     const pitchNotes = notesByPitch.get(note.pitch) ?? [];
@@ -366,14 +293,41 @@ export async function playPerformanceNotes(
   const playbackEvents = [
     ...ordered.map((note) => ({ kind: "attack" as const, timeUs: note.onsetUs, note })),
     ...releaseEvents.map((release) => ({ kind: "release" as const, timeUs: release.timeUs, release })),
-  ].sort((left, right) => left.timeUs - right.timeUs || (left.kind === "release" ? -1 : 1));
+    ...(player.setPedal
+      ? [
+          {
+            kind: "pedal" as const,
+            timeUs: startUs,
+            pedal: {
+              value: [...(options.pedals ?? [])]
+                .reverse()
+                .find((point) => point.timeUs <= startUs)?.value ?? 0,
+              audible: false,
+            },
+          },
+          ...(options.pedals ?? [])
+            .filter((point) => point.timeUs > startUs && point.timeUs <= endUs)
+            .map((point) => ({
+              kind: "pedal" as const,
+              timeUs: point.timeUs,
+              pedal: { value: point.value, audible: true },
+            })),
+        ]
+      : []),
+  ].sort((left, right) => {
+    if (left.timeUs !== right.timeUs) return left.timeUs - right.timeUs;
+    const order = { pedal: 0, release: 1, attack: 2 };
+    return order[left.kind] - order[right.kind];
+  });
   scheduleAudioClockEvents(
     playbackEvents,
     generation,
     Tone.now,
     (event) => startTime + Math.max(0, event.timeUs - startUs) / 1_000_000,
     (event, audioTime) => {
-      if (event.kind === "attack") {
+      if (event.kind === "pedal") {
+        player.setPedal?.(event.pedal.value, audioTime, event.pedal.audible);
+      } else if (event.kind === "attack") {
         player.triggerAttack(
           midiToName(event.note.pitch),
           audioTime,

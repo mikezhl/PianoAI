@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Focus } from "lucide-react";
+import { AudioWaveform, Focus } from "lucide-react";
 import type { AnalysisSection, ScoreAnalysis, ScoreRange } from "../../analysis/types";
 import {
   cancelScheduledPlayback,
   PERFORMANCE_PLAYBACK_START_DELAY_MS,
   playPerformanceNotes,
 } from "../../lib/audio";
+import type { PianoProfile } from "../../lib/pianoEngine";
 import { getSelectedGroups } from "../../lib/practice";
 import { formatPlaybackTime } from "../../lib/playbackTiming";
 import {
@@ -279,6 +280,7 @@ export default function PerformanceWorkspace({
   const [isOriginalPlaying, setIsOriginalPlaying] = useState(false);
   const [playbackPositionMs, setPlaybackPositionMs] = useState(0);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>("standardized");
+  const [pianoProfile, setPianoProfile] = useState<PianoProfile>("concert");
   const [dynamicsScaleMode, setDynamicsScaleMode] = useState<DynamicsScaleMode>(initialDynamicsScaleMode);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
 
@@ -630,6 +632,8 @@ export default function PerformanceWorkspace({
 
     const remainingDurationMs = await playPerformanceNotes(standardizedNotes, {
       startOffsetMs: startPositionMs,
+      pianoProfile,
+      pedals: selectedReference?.pedals.sustain,
     });
     if (playbackSessionRef.current !== session) return;
     if (remainingDurationMs <= 0) {
@@ -661,7 +665,7 @@ export default function PerformanceWorkspace({
       playbackFrameRef.current = requestAnimationFrame(advance);
     };
     playbackFrameRef.current = requestAnimationFrame(advance);
-  }, [cancelPlaybackFrame, onToggleScorePlayback, playbackTimeline.durationMs, scorePlaybackActive, standardizedNotes, stopOriginalPlayback, updatePlaybackPosition]);
+  }, [cancelPlaybackFrame, onToggleScorePlayback, pianoProfile, playbackTimeline.durationMs, scorePlaybackActive, selectedReference, standardizedNotes, stopOriginalPlayback, updatePlaybackPosition]);
 
   const startOriginalPlaybackAt = useCallback(async (requestedPositionMs: number, stopScore = true) => {
     const audio = originalAudioRef.current;
@@ -1012,6 +1016,22 @@ export default function PerformanceWorkspace({
               onTogglePlay={toggleSelectedPlayback}
             />
             <div className="performance-playback-secondary">
+              <button
+                type="button"
+                className={`performance-dynamics-scale-toggle performance-piano-profile-toggle ${pianoProfile === "concert" ? "active" : ""}`.trim()}
+                onClick={() => {
+                  pausePlayback();
+                  setPianoProfile((current) => current === "concert" ? "legacy" : "concert");
+                }}
+                disabled={playbackMode !== "standardized"}
+                aria-label="Concert piano sound"
+                aria-pressed={pianoProfile === "concert"}
+                title={pianoProfile === "concert"
+                  ? "Concert piano: 16 recorded velocity layers with 32-step response"
+                  : "Legacy piano: single velocity layer and dry mix"}
+              >
+                <AudioWaveform size={20} strokeWidth={2.25} aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 className={`performance-dynamics-scale-toggle ${dynamicsScaleMode === "local" ? "active" : ""}`.trim()}

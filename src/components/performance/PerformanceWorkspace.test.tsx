@@ -13,7 +13,12 @@ import PerformanceWorkspace from "./PerformanceWorkspace";
 const audioMocks = vi.hoisted(() => ({
   cancelScheduledPlayback: vi.fn(),
   playGroups: vi.fn(),
-  playPerformanceNotes: vi.fn<(notes: unknown[], options?: { startOffsetMs?: number }) => Promise<number>>(),
+  playPerformanceNotes: vi.fn<(notes: unknown[], options?: {
+    startOffsetMs?: number;
+    pianoProfile?: "legacy" | "concert";
+    pedals?: Array<{ timeUs: number; value: number }>;
+    reverbEnabled?: boolean;
+  }) => Promise<number>>(),
 }));
 
 vi.mock("../../lib/audio", () => ({
@@ -314,6 +319,29 @@ afterEach(() => {
 });
 
 describe("PerformanceWorkspace", () => {
+  it("在演绎模式挂载后再加载曲谱也会初始化游标和演绎层", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      score: null,
+      scoreIdentity: null,
+      analysis: null,
+    })));
+
+    expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-performance-overlay")).toBe("");
+
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+    expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-show-active-cursor")).toBe("true");
+    expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-performance-overlay")).toBe("overview");
+    expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-active-groups")).toBe("group");
+
+    await act(async () => root.unmount());
+  });
+
   it("默认展示第一位演奏者且菜单只列出真实演奏者", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -349,8 +377,10 @@ describe("PerformanceWorkspace", () => {
     ]);
     const secondaryControls = playbackActions.querySelector(".performance-playback-secondary")!;
     expect(Array.from(secondaryControls.children).map((element) => element.className)).toEqual([
+      "performance-dynamics-scale-toggle performance-piano-profile-toggle active",
       "performance-dynamics-scale-toggle active",
     ]);
+    expect(secondaryControls.querySelector('button[aria-label="Concert hall reverb"]')).toBeNull();
     const dynamicsScaleToggle = secondaryControls.querySelector('button[aria-label="Local dynamics scale"]')!;
     expect(dynamicsScaleToggle.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-dynamics-scale-mode")).toBe("local");
@@ -491,12 +521,18 @@ describe("PerformanceWorkspace", () => {
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-show-active-cursor")).toBe("true");
     await act(async () => playButton.click());
     expect(audioMocks.playPerformanceNotes).toHaveBeenCalledTimes(1);
-    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({ startOffsetMs: 0 });
+    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({
+      startOffsetMs: 0,
+      pianoProfile: "concert",
+      pedals: [],
+    });
     expect(playButton.getAttribute("aria-label")).toBe("暂停标准化演绎");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-follow-active")).toBe("true");
     await act(async () => scheduledAnimationFrame?.(1_310));
     expect(Number(progress.value)).toBe(250);
+    audioMocks.cancelScheduledPlayback.mockClear();
     await act(async () => playButton.click());
+    expect(audioMocks.cancelScheduledPlayback).toHaveBeenCalledTimes(1);
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(progress, "750");
       progress.dispatchEvent(new Event("input", { bubbles: true }));
@@ -504,7 +540,11 @@ describe("PerformanceWorkspace", () => {
     expect(container.querySelector(".performance-playback-progress .playback-progress-time")?.textContent).toBe("0:01");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-active-groups")).toBe("group-2");
     await act(async () => playButton.click());
-    expect(audioMocks.playPerformanceNotes.mock.calls[1][1]).toEqual({ startOffsetMs: 750 });
+    expect(audioMocks.playPerformanceNotes.mock.calls[1][1]).toEqual({
+      startOffsetMs: 750,
+      pianoProfile: "concert",
+      pedals: [],
+    });
     expect((container.querySelector("audio") as HTMLAudioElement).src).toContain("/__reference_audio__/one.m4a");
     await act(async () => root.unmount());
   });
@@ -739,7 +779,11 @@ describe("PerformanceWorkspace", () => {
     await act(async () => (container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement).click());
     expect((audioMocks.playPerformanceNotes.mock.calls[0][0] as Array<{ scoreGroupId: string }>)
       .map((note) => note.scoreGroupId)).toEqual(["group-2", "group-3"]);
-    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({ startOffsetMs: 0 });
+    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({
+      startOffsetMs: 0,
+      pianoProfile: "concert",
+      pedals: [],
+    });
     await act(async () => root.unmount());
   });
 

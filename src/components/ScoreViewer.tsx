@@ -180,8 +180,19 @@ function renderableSvgElements(element: Element): Element[] {
   return element.matches("path, rect, text") ? [element, ...children] : children;
 }
 
-function applySvgHighlight(element: Element) {
+interface SvgHighlightSnapshot {
+  fill: string;
+  stroke: string;
+}
+
+export function applySvgHighlight(element: Element): SvgHighlightSnapshot {
   const svgElement = element as SVGElement;
+  const snapshot = {
+    fill: svgElement.style.fill,
+    stroke: svgElement.style.stroke,
+  };
+  svgElement.dataset.pianoAiOriginalFill = snapshot.fill;
+  svgElement.dataset.pianoAiOriginalStroke = snapshot.stroke;
   const fill = svgElement.getAttribute("fill");
   const stroke = svgElement.getAttribute("stroke");
   if (fill !== "none") {
@@ -190,14 +201,15 @@ function applySvgHighlight(element: Element) {
   if (stroke !== "none") {
     svgElement.style.stroke = "#2563eb";
   }
+  return snapshot;
 }
 
-function resetSvgHighlight(element: Element) {
-  for (const target of renderableSvgElements(element)) {
-    const svgElement = target as SVGElement;
-    svgElement.style.fill = "";
-    svgElement.style.stroke = "";
-  }
+export function resetSvgHighlight(element: Element, snapshot?: SvgHighlightSnapshot) {
+  const svgElement = element as SVGElement;
+  svgElement.style.fill = snapshot?.fill ?? svgElement.dataset.pianoAiOriginalFill ?? "";
+  svgElement.style.stroke = snapshot?.stroke ?? svgElement.dataset.pianoAiOriginalStroke ?? "";
+  delete svgElement.dataset.pianoAiOriginalFill;
+  delete svgElement.dataset.pianoAiOriginalStroke;
 }
 
 function ScoreViewer({
@@ -885,10 +897,17 @@ function ScoreViewer({
   }
 
   useEffect(() => {
-    for (const element of coloredElementsRef.current) {
-      resetSvgHighlight(element);
+    const previousHighlights = coloredElementsRef.current as Set<Element> | Map<Element, SvgHighlightSnapshot>;
+    if (previousHighlights instanceof Map) {
+      for (const [element, snapshot] of previousHighlights) {
+        resetSvgHighlight(element, snapshot);
+      }
+    } else {
+      for (const element of previousHighlights) {
+        resetSvgHighlight(element);
+      }
     }
-    coloredElementsRef.current.clear();
+    coloredElementsRef.current = new Set();
 
     const activeIds = new Set(activeGroups.map((group) => group.id));
     const idsToColor = new Set([...selectedIds, ...activeIds]);
@@ -902,8 +921,10 @@ function ScoreViewer({
     for (const groupId of idsToColor) {
       for (const element of svgTargetsByGroupRef.current.get(groupId) ?? []) {
         renderableSvgElements(element).forEach((child) => {
-          applySvgHighlight(child);
-          coloredElementsRef.current.add(child);
+          if (!coloredElementsRef.current.has(child)) {
+            applySvgHighlight(child);
+            coloredElementsRef.current.add(child);
+          }
         });
       }
     }

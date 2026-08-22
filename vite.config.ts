@@ -14,6 +14,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { defineConfig, loadEnv } from "vite";
+import {
+  CONCERT_SAMPLE_ROOTS,
+  CONCERT_VELOCITY_LAYERS,
+} from "./src/lib/pianoSampleManifest";
 
 const MUSICXML_LIBRARY_MODULE_ID = "virtual:musicxml-library";
 const RESOLVED_MUSICXML_LIBRARY_MODULE_ID = `\0${MUSICXML_LIBRARY_MODULE_ID}`;
@@ -21,6 +25,12 @@ const LOCAL_REFERENCE_AUDIO_PREFIX = "__reference_audio__";
 const DEFAULT_DEVELOPMENT_REFERENCE_AUDIO_BASE_URL = "https://assets.piano.2226.love/";
 const SCORE_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const REFERENCE_AUDIO_EXTENSION_RE = /\.(?:m4a|mp3|wav|flac|ogg)$/i;
+const CONCERT_PIANO_SAMPLE_PACKAGES = [
+  ...CONCERT_VELOCITY_LAYERS.map((layer) => `piano-mp3-velocity${layer}`),
+  "piano-mp3-release",
+  "piano-mp3-harmonics",
+  "piano-mp3-pedals",
+];
 
 interface ScoreCatalogItem {
   scoreId: string;
@@ -204,6 +214,32 @@ function runtimeAssets(root: string): RuntimeAsset[] {
   const directories = projectPaths(root);
   const scores = readScoreCatalog(root, false);
   const references = readReferenceCatalog(root).references;
+  const concertPianoDirectory = path.join(root, "src", "assets", "piano", "salamander-concert");
+  const concertPianoSamples = CONCERT_PIANO_SAMPLE_PACKAGES.flatMap((packageName) => {
+    const velocityLayer = /^piano-mp3-velocity(\d+)$/.exec(packageName)?.[1];
+    const velocityFiles = velocityLayer
+      ? new Set(CONCERT_SAMPLE_ROOTS.map((note) => `${note}v${velocityLayer}.mp3`))
+      : null;
+    const audioDirectory = path.join(
+      root,
+      "node_modules",
+      "@audio-samples",
+      packageName,
+      "audio",
+    );
+    if (!existsSync(audioDirectory)) {
+      throw new Error(`多力度钢琴采样包不存在：@audio-samples/${packageName}`);
+    }
+    return readdirSync(audioDirectory, { withFileTypes: true })
+      .filter((entry) =>
+        entry.isFile()
+        && (!velocityFiles || velocityFiles.has(entry.name))
+        && (packageName !== "piano-mp3-harmonics" || entry.name.startsWith("harmS")))
+      .map((entry) => ({
+        fileName: `audio/piano/salamander-concert/${entry.name.replaceAll("#", "s")}`,
+        sourcePath: path.join(audioDirectory, entry.name),
+      }));
+  });
   const assets: RuntimeAsset[] = [
     { fileName: "data/catalog.json", sourcePath: directories.scoreCatalogPath },
     { fileName: "data/agent-guide.txt", sourcePath: directories.agentGuidePath },
@@ -228,6 +264,13 @@ function runtimeAssets(root: string): RuntimeAsset[] {
         fileName: `audio/piano/salamander-v8/${entry.name}`,
         sourcePath: path.join(directories.pianoDirectory, entry.name),
       })),
+    ...readdirSync(concertPianoDirectory, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => ({
+        fileName: `audio/piano/salamander-concert/${entry.name}`,
+        sourcePath: path.join(concertPianoDirectory, entry.name),
+      })),
+    ...concertPianoSamples,
   ];
   const missing = assets.find((asset) => !existsSync(asset.sourcePath));
   if (missing) throw new Error(`运行时资产不存在：${missing.sourcePath}`);

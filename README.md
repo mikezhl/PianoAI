@@ -23,6 +23,7 @@ PianoAI 是一个在浏览器中使用的钢琴练习与谱面研究工具。它
 - 在同一作品赏析对比不同钢琴家的演奏。
 - 在谱面上直观地查看速度、力度、时值、和弦时序、踏板和装饰音等演绎信息。
 - 在机械原谱、标准化演绎和原始录音之间随时切换，让你最直观地感受钢琴家的演绎。
+- 标准化演绎默认使用 Salamander Yamaha C5 的全部 16 个真实力度层和 30 个根音采样，并以相邻层混合形成 32 档力度响应；同时加入松键、弦共鸣和弱化后的踏板机械声。音乐厅混响默认关闭，播放栏中的波形按钮可切回旧版单层音色。
 
 > 本地导入的谱面仅用于练习。谱面分析和专业演绎依赖预先校验的数据，因此目前只适用于内置曲目。
 
@@ -53,8 +54,11 @@ npm run dev
 | `npm run check` | 运行全部数据校验、自动化测试和类型检查 |
 | `npm run build` | 构建使用 R2 参考音频的线上版本 |
 | `npm run build:local` | 构建只使用本地参考音频的版本 |
+| `npm run audio:compare` | 生成肖邦第一叙事曲标准化演绎的新旧钢琴与干声/音乐厅声对比 |
 | `npm run performance:setup` | 创建演绎处理所需的 Python 环境并安装依赖 |
 | `npm run performance:doctor` | 检查 Python、FFmpeg、模型和 GPU/CPU 运行环境 |
+
+音频对比命令需要 Python、NumPy 和 FFmpeg。默认从齐默尔曼版肖邦第一叙事曲的同一组标准化事件渲染四个 45 秒 MP3，并写入 `.cache/audio-comparisons/`；该目录不会进入 Git。
 
 线上构建需要显式提供参考音频地址：
 
@@ -83,3 +87,5 @@ npm run build
 ## 许可
 
 项目代码与项目自制数据采用 [MIT License](LICENSE)。第三方乐谱与录音仍受各自来源条款约束；来源和版权信息记录在相关曲目及演绎元数据中。
+
+Salamander Grand Piano V3 采样由 Alexander Holm 以 CC BY 3.0 发布，完整来源与许可见 [钢琴采样说明](src/assets/piano/salamander-concert/README.md)。
