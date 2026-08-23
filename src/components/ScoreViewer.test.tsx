@@ -2,7 +2,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScoreData } from "../types";
-import ScoreViewer from "./ScoreViewer";
+import ScoreViewer, { applySvgHighlight, resetSvgHighlight } from "./ScoreViewer";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -110,6 +110,23 @@ afterEach(() => {
 });
 
 describe("ScoreViewer incremental rendering", () => {
+  it("restores original SVG paint after repeated playback highlighting", () => {
+    const note = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    note.style.fill = "rgb(17, 24, 39)";
+    note.style.stroke = "rgb(75, 85, 99)";
+
+    applySvgHighlight(note);
+    applySvgHighlight(note);
+    expect(note.style.fill).toBe("rgb(37, 99, 235)");
+    expect(note.style.stroke).toBe("rgb(37, 99, 235)");
+
+    resetSvgHighlight(note);
+    expect(note.style.fill).toBe("rgb(17, 24, 39)");
+    expect(note.style.stroke).toBe("rgb(75, 85, 99)");
+    expect(note.dataset.pianoAiOriginalFill).toBeUndefined();
+    expect(note.dataset.pianoAiOriginalStroke).toBeUndefined();
+  });
+
   it("updates the SVG display size in the same frame as a new render batch", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);

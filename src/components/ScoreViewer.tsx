@@ -180,8 +180,14 @@ function renderableSvgElements(element: Element): Element[] {
   return element.matches("path, rect, text") ? [element, ...children] : children;
 }
 
-function applySvgHighlight(element: Element) {
+export function applySvgHighlight(element: Element) {
   const svgElement = element as SVGElement;
+  if (svgElement.dataset.pianoAiOriginalFill === undefined) {
+    svgElement.dataset.pianoAiOriginalFill = svgElement.style.fill;
+  }
+  if (svgElement.dataset.pianoAiOriginalStroke === undefined) {
+    svgElement.dataset.pianoAiOriginalStroke = svgElement.style.stroke;
+  }
   const fill = svgElement.getAttribute("fill");
   const stroke = svgElement.getAttribute("stroke");
   if (fill !== "none") {
@@ -192,11 +198,15 @@ function applySvgHighlight(element: Element) {
   }
 }
 
-function resetSvgHighlight(element: Element) {
-  for (const target of renderableSvgElements(element)) {
-    const svgElement = target as SVGElement;
-    svgElement.style.fill = "";
-    svgElement.style.stroke = "";
+export function resetSvgHighlight(element: Element) {
+  const svgElement = element as SVGElement;
+  if (svgElement.dataset.pianoAiOriginalFill !== undefined) {
+    svgElement.style.fill = svgElement.dataset.pianoAiOriginalFill;
+    delete svgElement.dataset.pianoAiOriginalFill;
+  }
+  if (svgElement.dataset.pianoAiOriginalStroke !== undefined) {
+    svgElement.style.stroke = svgElement.dataset.pianoAiOriginalStroke;
+    delete svgElement.dataset.pianoAiOriginalStroke;
   }
 }
 
@@ -902,8 +912,10 @@ function ScoreViewer({
     for (const groupId of idsToColor) {
       for (const element of svgTargetsByGroupRef.current.get(groupId) ?? []) {
         renderableSvgElements(element).forEach((child) => {
-          applySvgHighlight(child);
-          coloredElementsRef.current.add(child);
+          if (!coloredElementsRef.current.has(child)) {
+            applySvgHighlight(child);
+            coloredElementsRef.current.add(child);
+          }
         });
       }
     }
