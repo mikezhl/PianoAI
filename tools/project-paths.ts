@@ -7,10 +7,19 @@ export const scoreDirectory = path.join(dataDirectory, "scores");
 export const analysisDirectory = path.join(dataDirectory, "analyses");
 export const performanceDirectory = path.join(dataDirectory, "performances");
 export const performanceCatalogPath = path.join(performanceDirectory, "catalog.json");
+export const renderedPerformanceCatalogPath = path.join(performanceDirectory, "rendered-catalog.json");
 export const interpretationDirectory = path.join(performanceDirectory, "interpretations");
 export const evaluationDirectory = path.join(performanceDirectory, "evaluations");
 export const schemaDirectory = path.join(projectRoot, "schemas");
 export const referenceAudioDirectory = path.join(projectRoot, "assets", "reference-audio");
+export const renderedPerformanceAudioDirectory = path.join(projectRoot, "assets", "rendered-performance");
+export const renderEngineRegistryPath = path.join(
+  projectRoot,
+  "tools",
+  "performance",
+  "config",
+  "render-engines.json",
+);
 export const localDirectory = path.join(projectRoot, ".local");
 export const cacheDirectory = path.join(projectRoot, ".cache");
 

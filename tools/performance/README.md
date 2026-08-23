@@ -1,12 +1,12 @@
 # 专业演绎流水线
 
-本目录负责参考录音的来源采集、环境安装、GPU/CPU 转录、全曲同步、谱面约束匹配、自动评价、标准化演绎生成、校验、比较报告和 R2 同步。正式记录位于 `data/performances/`，原始参考录音位于被 Git 忽略的 `assets/reference-audio/`。
+本目录负责参考录音的来源采集、环境安装、GPU/CPU 转录、全曲同步、谱面约束匹配、自动评价、标准化演绎生成、离线音频渲染、校验、比较报告和 R2 同步。正式记录位于 `data/performances/`；原始参考录音和渲染音频分别位于被 Git 忽略的 `assets/reference-audio/` 与 `assets/rendered-performance/`。
 
 仓库只发布来源 catalog 和项目生成的学习参考数据，不发布来源录音。
 
 ## 首次安装
 
-系统前置条件：Python 3.10-3.12、FFmpeg、FFprobe。NVIDIA GPU 可选；没有 GPU 时安装器自动选择 CPU 版 PyTorch。
+系统前置条件：Python 3.10-3.12、FFmpeg、FFprobe。NVIDIA GPU 可选；没有 GPU 时安装器自动选择 CPU 版 PyTorch。离线标准化音频渲染还需要 Python NumPy；可通过 `PYTHON` 指向已安装 NumPy 的解释器。
 
 ```powershell
 npm ci
@@ -56,6 +56,8 @@ PyTorch 安装原则参考[官方本地安装说明](https://docs.pytorch.org/ge
   -> 谱面约束逐音符匹配与自动能力门控
   -> data/performances/evaluations/<interpretation-id>.json
   -> data/performances/interpretations/<interpretation-id>.json
+  -> assets/rendered-performance/<interpretation-id>.m4a
+  -> data/performances/rendered-catalog.json
   -> .cache/reports/performance/
 ```
 
@@ -63,6 +65,8 @@ PyTorch 安装原则参考[官方本地安装说明](https://docs.pytorch.org/ge
 - `catalog.json`：录音来源、演奏者、规范谱面、原始音频事实和内容寻址 object key。
 - `evaluations/`：离线对齐证据和限制；构建时校验，不发布到浏览器。
 - `interpretations/`：浏览器加载的 time map、音符表达、踏板和生成元数据。
+- `rendered-catalog.json`：标准化渲染的演绎哈希、引擎/渲染器版本、采样清单哈希和最终音频身份。
+- `assets/rendered-performance/`：浏览器流式播放的本地标准化演绎音频；不进入 Git。
 - `.cache/performance-tests/`：单声道音频、模型转录、谱面事件和同步中间结果，可重建。
 - `.cache/reports/performance/`：来源索引和跨演奏风格摘要，可重建。
 
@@ -81,6 +85,16 @@ npm run performance:finalize
 ```
 
 完成后执行[共享完成流程](../../docs/development-build-and-data.md#completion-workflows)，并按 skill 要求进行真实桌面和移动端验证。
+
+## 渲染标准化演绎
+
+标准化演绎不在浏览器中加载完整 Concert 采样。离线工具读取已发布的 interpretation 事件，保留从时间零开始的绝对时间戳，先生成无损 WAV 中间文件，再编码为 M4A/AAC，并更新独立的 rendered catalog：
+
+```powershell
+npm run performance:render -- --reference <interpretation-id>
+```
+
+默认引擎使用锁定为 1.0.5 的 16 层 Salamander Grand Piano V3 MP3 采样，包含离键、弦共鸣和踏板机械声。第 8 层复用 `src/assets/piano/salamander-v8/` 中已有的 30 个轻量播放采样，不重复安装对应 npm 包；其余层和机械采样只属于 `devDependencies` 与离线工具，不会进入浏览器构建。采样由 Alexander Holm 以 CC BY 3.0 授权；npm 包装代码的 MIT 许可证不能替代采样许可证。它是第一版可复现的压缩采样源，不等同于原始无损 Salamander 采样；更换无损音源时必须新增引擎版本并更新 `tools/performance/config/render-engines.json`，不能覆盖已有身份。Python 启动顺序为 `PYTHON`、项目渲染 venv、平台默认命令；Windows 同时支持 `py -3`。
 
 ## 批处理与缓存
 
@@ -104,9 +118,10 @@ R2 object key 由音频 SHA-256 和扩展名生成。同步前必须先 dry run�
 ```powershell
 $env:R2_BUCKET = "piano"
 npm run performance:r2:sync -- --dry-run
+npm run performance:rendered:r2:sync -- --dry-run
 ```
 
-正式同步、CORS 或部署属于外部写操作，需明确授权。CORS 模板位于 `config/r2-cors.json`，线上必须保留 Range 请求相关头。
+两条同步命令相互独立。正式同步、CORS 或部署属于外部写操作，需明确授权。CORS 模板位于 `config/r2-cors.json`，线上必须保留 Range 请求相关头。
 
 ## 故障排查
 

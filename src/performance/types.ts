@@ -130,6 +130,40 @@ export interface ReferenceAudioEvidence {
   storage: "cloudflare-r2";
 }
 
+export interface RenderedPerformanceSource {
+  name: string;
+  version: string;
+  license: string;
+}
+
+export interface RenderedPerformanceAudioEvidence {
+  fileName: string;
+  objectKey: string;
+  sha256: string;
+  durationUs: number;
+  format: string;
+  sampleRate: number;
+  channels: number;
+  storage: "cloudflare-r2";
+}
+
+export interface RenderedPerformanceCatalogEntry {
+  interpretationId: string;
+  engineId: string;
+  rendererVersion: string;
+  interpretationSha256: string;
+  sampleManifestSha256: string;
+  source: RenderedPerformanceSource;
+  audio: RenderedPerformanceAudioEvidence;
+}
+
+export interface RenderedPerformanceCatalog {
+  schemaVersion: "1.0.0";
+  renders: RenderedPerformanceCatalogEntry[];
+}
+
+export type RenderedPerformanceAudio = RenderedPerformanceAudioEvidence & { url: string };
+
 export interface ReferenceInterpretationCatalogEntry {
   interpretationId: string;
   score: ScoreIdentity;
@@ -142,7 +176,10 @@ export interface ReferenceInterpretationCatalogEntry {
 
 export type ReferenceInterpretation = ScoreInterpretation
   & Omit<ReferenceInterpretationCatalogEntry, "audio">
-  & { audio: ReferenceAudioEvidence & { url: string } };
+  & {
+    audio: ReferenceAudioEvidence & { url: string };
+    renderedAudio?: RenderedPerformanceAudio;
+  };
 
 export interface ReferenceInterpretationCatalog {
   schemaVersion: "2.1.0";
@@ -162,6 +199,7 @@ export interface PerformancePlaybackNote {
   scoreTick: number;
   scoreGroupId: string;
   onsetUs: number;
+  keyOffsetUs?: number;
   offsetUs: number;
   velocity: number;
   synthesized: boolean;
