@@ -41,6 +41,7 @@ Canonical score bytes own pitch, order, notation, and structural coordinates. Tr
 - `generation.evaluationSha256` hashes canonical LF text so Windows and POSIX checkouts agree.
 - `interpretationSha256` binds a rendered performance to the canonical LF interpretation text.
 - `engineId + rendererVersion + sampleManifestSha256` identifies the offline renderer and exact sample inventory.
+- `losslessAudioSha256` identifies the pre-encoding WAV bytes independently from delivery encoding.
 - Rendered `audio.objectKey` is content-addressed under `rendered-performance/` from the final delivery-audio SHA-256.
 
 ## Model boundary

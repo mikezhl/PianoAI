@@ -185,7 +185,8 @@ def render(
     source_number = 0
     for source_path, uses in note_events.items():
         source_number += 1
-        print(f"[performance-render] source {source_number}/{total_sources}: {source_path.name}", flush=True)
+        if source_number == 1 or source_number % 25 == 0 or source_number == total_sources:
+            print(f"[performance-render] source {source_number}/{total_sources}: {source_path.name}", flush=True)
         source = decode_sample(source_path)
         for use in uses:
             pitched = resample_for_pitch(
@@ -204,7 +205,8 @@ def render(
     for grouped_events, pitched in ((release_events, False), (harmonic_events, True), (pedal_events, False)):
         for source_path, uses in grouped_events.items():
             source_number += 1
-            print(f"[performance-render] source {source_number}/{total_sources}: {source_path.name}", flush=True)
+            if source_number % 25 == 0 or source_number == total_sources:
+                print(f"[performance-render] source {source_number}/{total_sources}: {source_path.name}", flush=True)
             source = decode_sample(source_path)
             for use in uses:
                 rendered = resample_for_pitch(source, use["semitones"], round(1.2 * SAMPLE_RATE)) \

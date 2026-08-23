@@ -304,6 +304,9 @@ for (const render of renderedCatalog.renders) {
   if (canonicalTextSha256(detailPath) !== render.interpretationSha256) {
     throw new Error(`rendered performance interpretation hash mismatch ${render.interpretationId}`);
   }
+  if (!/^sha256:[0-9A-F]{64}$/.test(render.losslessAudioSha256)) {
+    throw new Error(`invalid lossless render hash ${render.interpretationId}`);
+  }
   const engine = renderEngines.get(render.engineId);
   if (
     engine?.rendererVersion !== render.rendererVersion
@@ -343,6 +346,13 @@ for (const render of renderedCatalog.renders) {
   if (playbackEndUs == null || playbackEndUs > render.audio.durationUs) {
     throw new Error(`rendered performance audio is shorter than its timeline ${render.interpretationId}`);
   }
+}
+const missingRenderedInterpretations = [...interpretationIds]
+  .filter((interpretationId) => !renderedInterpretationIds.has(interpretationId));
+if (missingRenderedInterpretations.length > 0) {
+  throw new Error(
+    `missing rendered performances: ${missingRenderedInterpretations.join(", ")}`,
+  );
 }
 
 console.log(

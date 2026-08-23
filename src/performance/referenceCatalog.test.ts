@@ -64,6 +64,7 @@ const renderedCatalog = {
     rendererVersion: "1.0.0",
     interpretationSha256: `sha256:${"A".repeat(64)}`,
     sampleManifestSha256: `sha256:${"B".repeat(64)}`,
+    losslessAudioSha256: `sha256:${"D".repeat(64)}`,
     source: { name: "test", version: "1", license: "MIT" },
     audio: renderedAudio,
   }],

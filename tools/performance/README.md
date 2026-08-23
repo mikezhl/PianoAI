@@ -92,6 +92,7 @@ npm run performance:finalize
 
 ```powershell
 npm run performance:render -- --reference <interpretation-id>
+npm run performance:render -- --all
 ```
 
 默认引擎使用锁定为 1.0.5 的 16 层 Salamander Grand Piano V3 MP3 采样，包含离键、弦共鸣和踏板机械声。第 8 层复用 `src/assets/piano/salamander-v8/` 中已有的 30 个轻量播放采样，不重复安装对应 npm 包；其余层和机械采样只属于 `devDependencies` 与离线工具，不会进入浏览器构建。采样由 Alexander Holm 以 CC BY 3.0 授权；npm 包装代码的 MIT 许可证不能替代采样许可证。它是第一版可复现的压缩采样源，不等同于原始无损 Salamander 采样；更换无损音源时必须新增引擎版本并更新 `tools/performance/config/render-engines.json`，不能覆盖已有身份。Python 启动顺序为 `PYTHON`、项目渲染 venv、平台默认命令；Windows 同时支持 `py -3`。
@@ -121,7 +122,7 @@ npm run performance:r2:sync -- --dry-run
 npm run performance:rendered:r2:sync -- --dry-run
 ```
 
-两条同步命令相互独立。正式同步、CORS 或部署属于外部写操作，需明确授权。CORS 模板位于 `config/r2-cors.json`，线上必须保留 Range 请求相关头。
+两条同步命令相互独立。正式同步、CORS 或部署属于外部写操作，需明确授权。CORS 模板位于 `tools/performance/config/r2-cors.json`，线上必须保留 Range 请求相关头。
 
 ## 故障排查
 

@@ -2,11 +2,35 @@
   "schemaVersion": "1.0.0",
   "renders": [
     {
+      "interpretationId": "chopin-ballade-op23-no1-arthur-rubinstein-youtube-jngf8ecjxes",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:0E61DE3DEEA480B91F2260934CEE67A1BC16E6F42DF557803287AE82FF6E8C62",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:7710C31763D7C707C94EB2E289488D6680A5C754249020C10FD68C1BB36A62DE",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op23-no1-arthur-rubinstein-youtube-jngf8ecjxes.m4a",
+        "objectKey": "rendered-performance/7cf204ea9f63398ce289720fb1a95f1bdea8eb3c0744ce95e7d7ac60ede1a1e1.m4a",
+        "sha256": "7CF204EA9F63398CE289720FB1A95F1BDEA8EB3C0744CE95E7D7AC60EDE1A1E1",
+        "durationUs": 557570000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
       "interpretationId": "chopin-ballade-op23-no1-krystian-zimerman-youtube-mxx-wcjv5u8",
       "engineId": "pianoai-salamander-16-layer-offline",
-      "rendererVersion": "1.1.0",
+      "rendererVersion": "1.2.0",
       "interpretationSha256": "sha256:6575D09ACB37EB3E5B4348A97720CD149B66B33D6D05B362FF1144BF6833FDDA",
       "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:8B9C37122E06A8C614712BB537155D38B7E162E71CB44FDDE3199A59A7787DDA",
       "source": {
         "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
         "version": "1.0.5",
@@ -14,9 +38,906 @@
       },
       "audio": {
         "fileName": "chopin-ballade-op23-no1-krystian-zimerman-youtube-mxx-wcjv5u8.m4a",
-        "objectKey": "rendered-performance/0c528997f6888e2ec77679e06c5c9978ee34cfd40858409678a996a597ce4d01.m4a",
-        "sha256": "0C528997F6888E2EC77679E06C5C9978EE34CFD40858409678A996A597CE4D01",
+        "objectKey": "rendered-performance/11b14b0173354b0822f9bf4cff06e748883e747a777dd78dcf83398a9c076f7c.m4a",
+        "sha256": "11B14B0173354B0822F9BF4CFF06E748883E747A777DD78DCF83398A9C076F7C",
         "durationUs": 574036009,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op23-no1-martha-argerich-youtube-payc4pktzqo",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:43B90EE19B9211247E263E468474F72847BD706F3BDDFC2AC578BAB631D05474",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:64E1FFCD0C08BBF5A5E3AD17D8D9E8513C9CFB8A6F0607C7558526FFE2A1FC3C",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op23-no1-martha-argerich-youtube-payc4pktzqo.m4a",
+        "objectKey": "rendered-performance/821704039b221f3e57e79e367cb35f02beca25421df80236f0de291a4b5b8a70.m4a",
+        "sha256": "821704039B221F3E57E79E367CB35F02BECA25421DF80236F0DE291A4B5B8A70",
+        "durationUs": 506520998,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op23-no1-maurizio-pollini-youtube-zfbbaxufti4",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:72CD552DAF151F07062A7F4F6033E7DDD2DBAA775CA91D7FD9FF3BCB599B378B",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:0D030B4342241AD7329D0DF148233034DB9F6CB0ADE29F85D887BFC54F151F9D",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op23-no1-maurizio-pollini-youtube-zfbbaxufti4.m4a",
+        "objectKey": "rendered-performance/a1159c70c80f8227440df5dd4013296bb2adc70033280f46287ba8d8372e9335.m4a",
+        "sha256": "A1159C70C80F8227440DF5DD4013296BB2ADC70033280F46287BA8D8372E9335",
+        "durationUs": 536697007,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op23-no1-vladimir-ashkenazy-youtube-ggn3q0ucd3o",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:E36BA254C5208A47314ECB28BFB84093BDEC8AAA29D48598DBF665C919F6E873",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:170270547EB8BCAFA8E5F30DFEEE6AEA4220461D8B2C2AF34BBCD934743A61DC",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op23-no1-vladimir-ashkenazy-youtube-ggn3q0ucd3o.m4a",
+        "objectKey": "rendered-performance/f9bc60fd382bd29de737dd73fa4ee343d76ce6db11e88e6911ff6226d72ec7b0.m4a",
+        "sha256": "F9BC60FD382BD29DE737DD73FA4EE343D76CE6DB11E88E6911FF6226D72EC7B0",
+        "durationUs": 582660998,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op23-no1-vladimir-horowitz-youtube-on1s8thwlze",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:A1C30D30EB6376486DD26545D0DA769F9CF2298C49D884ADF3154E3F89A64AB6",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:A8408E9F83B6232E74E87A2082E6AB64074AF50F0EFF4F429F16FC462996FE8D",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op23-no1-vladimir-horowitz-youtube-on1s8thwlze.m4a",
+        "objectKey": "rendered-performance/2ac9e89731e11a1ee2f146a2f74802df537f19039c553f66943e9c6118376b60.m4a",
+        "sha256": "2AC9E89731E11A1EE2F146A2F74802DF537F19039C553F66943E9C6118376B60",
+        "durationUs": 565460000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op52-no4-arthur-rubinstein-youtube-7tqm2yp8opq",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:761100089ABFAE06719DE98B0251365126791013852B1E613F2BF6AD6683DB21",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:E134238A2AD781ED4D569087695104222835CDF2D7ABD6FF5CA41387D5955FF3",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op52-no4-arthur-rubinstein-youtube-7tqm2yp8opq.m4a",
+        "objectKey": "rendered-performance/deb73a0c43bcefb84be315cf9d416f9d9adfdb65694424c5edf2891cbd3d1979.m4a",
+        "sha256": "DEB73A0C43BCEFB84BE315CF9D416F9D9ADFDB65694424C5EDF2891CBD3D1979",
+        "durationUs": 654381995,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op52-no4-krystian-zimerman-youtube-a3wriv-qete",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:9E0B396FC52DB1F080ADF3FF8C0754736492B369178979409052DBD26B19CC9E",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:BDD70E6CAE456D3F3AF6CF23937E415A3BEDE63AC46ED7FB6FE6D58D767FF19B",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op52-no4-krystian-zimerman-youtube-a3wriv-qete.m4a",
+        "objectKey": "rendered-performance/c3dc76b6156d8932f00479c7e6f7fef37027859d7ade81fd8000838bdd23fa90.m4a",
+        "sha256": "C3DC76B6156D8932F00479C7E6F7FEF37027859D7ADE81FD8000838BDD23FA90",
+        "durationUs": 717091995,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op52-no4-martha-argerich-youtube-zxhnbylv7gm",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:96C91929D27F725771B9834D61EF07EE37C87C32CE834717E9F3DAB41016BE43",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:36C758C6D5B11B49417BA8DCEE944B8C89339F882072C40C4D1B5D24582EA01C",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op52-no4-martha-argerich-youtube-zxhnbylv7gm.m4a",
+        "objectKey": "rendered-performance/13e5c18f72645ba15f11a9c07a027156d49276589ae78b9806ee78dd74bb0893.m4a",
+        "sha256": "13E5C18F72645BA15F11A9C07A027156D49276589AE78B9806EE78DD74BB0893",
+        "durationUs": 548320000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op52-no4-maurizio-pollini-youtube-wtoq0wm8nve",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:FC452DABBD275F73C6A7DA34CCB137EB5A09327D1A9923A5608BCAA7510617A9",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:A8C8C143B1334F85DF60B98AD5BAA6D4D28F037B86F4DA0EB0C5017D6E057284",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op52-no4-maurizio-pollini-youtube-wtoq0wm8nve.m4a",
+        "objectKey": "rendered-performance/7a8e742358c48dc4c95bc0201ba9599bb28b3b0b82d42423e7a4055b992de833.m4a",
+        "sha256": "7A8E742358C48DC4C95BC0201BA9599BB28B3B0B82D42423E7A4055B992DE833",
+        "durationUs": 589690000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op52-no4-vladimir-ashkenazy-youtube-axksmcqetma",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:3AEFDF30528A0234037A2655D47318D159BCDF7005543B77A79ABF48447858F8",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:F2A11B5FF0785165C9AB6B9DA35FFDFF4984DD82D58BFEC267921FF585FD30A0",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op52-no4-vladimir-ashkenazy-youtube-axksmcqetma.m4a",
+        "objectKey": "rendered-performance/1c92bc9c4ec448aa7bb0c9538fa4b866ceb627dfb3b0f93fd7c9c35cd564e6b9.m4a",
+        "sha256": "1C92BC9C4EC448AA7BB0C9538FA4B866CEB627DFB3B0F93FD7C9C35CD564E6B9",
+        "durationUs": 655755011,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-ballade-op52-no4-vladimir-horowitz-youtube-m0okrm9wz5m",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:3CCA1B8F070EBFDD71953B33086B5688EDEB80B63B34F3E00F6F1011743D0BD4",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:25F701B2C79FD849C3247D90D4EA68AF51305D21B2E3F240747F4E43946A8C71",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-ballade-op52-no4-vladimir-horowitz-youtube-m0okrm9wz5m.m4a",
+        "objectKey": "rendered-performance/42612e6d3cd198f6ef955b2de13ea639fa8ef6ef97fe78910b0faad83f95db77.m4a",
+        "sha256": "42612E6D3CD198F6EF955B2DE13EA639FA8EF6EF97FE78910B0FAAD83F95DB77",
+        "durationUs": 606398005,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no1-claudio-arrau-youtube-eklonpjnypi",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:22479AD93622793F6568585BF31127C9D3C2F4C7AA9C2F1245747C936448E9D4",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:AAB63D67CCBF83FBB6E55F80664C56C1A273537605F238147C9B1A3394D956FD",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no1-claudio-arrau-youtube-eklonpjnypi.m4a",
+        "objectKey": "rendered-performance/ede1f76af9f7e74811b8fdc56a895d093b8c6a8a70e9a6cafcf1fcfda549abef.m4a",
+        "sha256": "EDE1F76AF9F7E74811B8FDC56A895D093B8C6A8A70E9A6CAFCF1FCFDA549ABEF",
+        "durationUs": 345490000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no1-idil-biret-youtube-yg-jkznjyte",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:5B35098BB956C08933581C1F5BC2BFFA4C885718C5F4528CB1EE85568E5F49FE",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:FB713ECC0AE56FC05E322BFF05A3D86739B6EE6D788CDF2203D0D194A7F1D0A1",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no1-idil-biret-youtube-yg-jkznjyte.m4a",
+        "objectKey": "rendered-performance/b90d5dd8a744b3d0c805590fe203c98d5b0a111069dbf477d27d5269c165ed8b.m4a",
+        "sha256": "B90D5DD8A744B3D0C805590FE203C98D5B0A111069DBF477D27D5269C165ED8B",
+        "durationUs": 332218005,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no1-maria-joao-pires-bv1x94y1a7gf",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:83C2BE3706981C3FB893159C4033B7461B73AC837D314DC4AB9A8FDA48B03CD6",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:3774655BD7780434BEDA82DC7BC1DDF355745ACC71BF870BBCF21DA7FE5C44AA",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no1-maria-joao-pires-bv1x94y1a7gf.m4a",
+        "objectKey": "rendered-performance/419fcdf7c3e8e94273592b426356c518e0b25b4dddeb9acd046409b3d035f81c.m4a",
+        "sha256": "419FCDF7C3E8E94273592B426356C518E0B25B4DDDEB9ACD046409B3D035F81C",
+        "durationUs": 323430000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no1-shen-wenyu-bv1ev411x7sc",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:D4035EAD2E4C9E2498A20070BFF057D6A7A72D2E539CF82608E66AA6A968F007",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:576B7905351D780058FFB1EAD20A8BAACD39B275EDBED8EDA1051B0F58CD4B03",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no1-shen-wenyu-bv1ev411x7sc.m4a",
+        "objectKey": "rendered-performance/7818d06fceffc3e4929f7a823401ddac0691939500eea7d55a1c7d555b88aebe.m4a",
+        "sha256": "7818D06FCEFFC3E4929F7A823401DDAC0691939500EEA7D55A1C7D555B88AEBE",
+        "durationUs": 384000000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no1-vladimir-ashkenazy-youtube-bro20nyegjo",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:207799B7D0362EC1C8B6F74201A7CCAD26F10C0C3A1634EA05EC6F3DDEDF556A",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:741237E7DC2CB7448C5AF8AE6DC445384BC435878E0B9A17694C743748B00762",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no1-vladimir-ashkenazy-youtube-bro20nyegjo.m4a",
+        "objectKey": "rendered-performance/a88eae11c990072fd3f838febe90a3c6d1e0a6c19350866d8d29261c42a83d4c.m4a",
+        "sha256": "A88EAE11C990072FD3F838FEBE90A3C6D1E0A6C19350866D8D29261C42A83D4C",
+        "durationUs": 345590000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no2-arthur-rubinstein-youtube-zqyiamnhz9u",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:C6BE6F66C8DBDFDF4F24BCBC312002FC4A00FBBB3E5B0318BBA524710F16767A",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:C89F6265AE9C4496BAAF0E86D8D4BBA8377030480770BAD3550316690D65F972",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no2-arthur-rubinstein-youtube-zqyiamnhz9u.m4a",
+        "objectKey": "rendered-performance/151875e5748f6116f218cac752b84b74e5d9963773597d3740a8a383784141fd.m4a",
+        "sha256": "151875E5748F6116F218CAC752B84B74E5D9963773597D3740A8A383784141FD",
+        "durationUs": 275430000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no2-claudio-arrau-youtube-ughzbrdqniy",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:24D05299CE23078935F6B047DA66822E876B2E2CA101FB0EB7C26A1281A0722D",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:DC92363045AF58537E14B23BF76ECE9B14459786D1CDC7D35345D45024DCFACA",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no2-claudio-arrau-youtube-ughzbrdqniy.m4a",
+        "objectKey": "rendered-performance/480c1563da1bce98a3ad522951fb3a2be76df37b2794622a2142d9852a984323.m4a",
+        "sha256": "480C1563DA1BCE98A3AD522951FB3A2BE76DF37B2794622A2142D9852A984323",
+        "durationUs": 289230000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no2-idil-biret-youtube-q4qziqzpajy",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:8ACB2BB48390516DA776D37B5DEBE5A1BCE49A7C0A1807D57BF26C140EBB3449",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:BE533EF0A4408A20613B0F64D2D4E4C3B29F55D68A282AB47C79C497F8E39B17",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no2-idil-biret-youtube-q4qziqzpajy.m4a",
+        "objectKey": "rendered-performance/404ec71a15f7804b4adade2c7d653c6077be8b5d1e9b192ae4a186c2db5d2fcb.m4a",
+        "sha256": "404EC71A15F7804B4ADADE2C7D653C6077BE8B5D1E9B192AE4A186C2DB5D2FCB",
+        "durationUs": 267891995,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no2-maria-joao-pires-bv1vn41157mi",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:3A71B3E2BC900219AE638911D07F14F9FA55C04B8BA51733F856369119039737",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:9FEFF6E2856BBA2EDE4E28C5D249BFB2E48A4FC6CDCD0930029F9FE9D69A97A1",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no2-maria-joao-pires-bv1vn41157mi.m4a",
+        "objectKey": "rendered-performance/4c7418f2ccf5fbe4032dbfc448f2da9e56de44c918c427de8b090ab146c96758.m4a",
+        "sha256": "4C7418F2CCF5FBE4032DBFC448F2DA9E56DE44C918C427DE8B090AB146C96758",
+        "durationUs": 273807007,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no2-seong-jin-cho-bv1ph4y117ty",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:3EECE488D7E054138B9FEDB9ED3FD3586593ABC713F1B2F6DC1CD2EC9AD64283",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:041F84BBFAF812A13B3BAD7F6057BE32B820D424B395E084D8332B38C9494DE5",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no2-seong-jin-cho-bv1ph4y117ty.m4a",
+        "objectKey": "rendered-performance/4aa19d560eb9095f3906ee6a5bf3d1b0b550f73f4c5d993f59652bf9438b996e.m4a",
+        "sha256": "4AA19D560EB9095F3906EE6A5BF3D1B0B550F73F4C5D993F59652BF9438B996E",
+        "durationUs": 262460000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-op9-no2-vladimir-ashkenazy-youtube-eldfgoolqi4",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:3AEA560C51B6A8CD48EC14AFF7CBCC74B5704288573714D160142D0134C6D67F",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:ADF2A612401834493F4A8EA48CCEF6BCE1A8271A8C393BEE680838E855390F75",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-op9-no2-vladimir-ashkenazy-youtube-eldfgoolqi4.m4a",
+        "objectKey": "rendered-performance/900c402d3058023916a58bd29a245e52664c84ce9ff02e24cd02a4c59fd6d1ee.m4a",
+        "sha256": "900C402D3058023916A58BD29A245E52664C84CE9FF02E24CD02A4C59FD6D1EE",
+        "durationUs": 239190000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-a-minor-claudio-arrau-youtube-n-vozrgjuvc",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:5EBA512676F5D81B40E84DA5EF32833E4BB23989567CFD2C93736DB96A851020",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:49FA4A922B9F1429C7BCA1A2E05422DA358EB1E3C56D1EA84E4F25C1C4E68498",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-a-minor-claudio-arrau-youtube-n-vozrgjuvc.m4a",
+        "objectKey": "rendered-performance/a0cfc2bbe27a2f99ca0c58ec32c5fd41260ae88e241a6fe057e3fb0c685c9f3b.m4a",
+        "sha256": "A0CFC2BBE27A2F99CA0C58EC32C5FD41260AE88E241A6FE057E3FB0C685C9F3B",
+        "durationUs": 152138005,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-a-minor-cyprien-katsaris-youtube-n8p7plj6gsa",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:2E73DADED8F83A95A8E05FB6DC027A39A48E1DCA63DEBC979EE91AEBD5D86DD9",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:B767704DE802A9E82B418E17539499344B396A2BD91EFFCCBF48381F4E848562",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-a-minor-cyprien-katsaris-youtube-n8p7plj6gsa.m4a",
+        "objectKey": "rendered-performance/454545cdda7bf52ca5ebaa96322b4cf30b147ecdfe076bcded37f633f7f3de2a.m4a",
+        "sha256": "454545CDDA7BF52CA5EBAA96322B4CF30B147ECDFE076BCDED37F633F7F3DE2A",
+        "durationUs": 108653991,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-a-minor-garrick-ohlsson-youtube-stsvbj4gcg0",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:77617A35F463DEE7CE48FCA14DEAC47CF925080BFC71E5AB2F4FA0B80CCB35F1",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:79CAE86E1FE489CD611A51CF6C4A801F9FCDAB8ADAF7BFC313164F97088EFFE0",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-a-minor-garrick-ohlsson-youtube-stsvbj4gcg0.m4a",
+        "objectKey": "rendered-performance/c78e1cf347ca50c032376dd632b36b5369f43e836691996c0299148d33982fbb.m4a",
+        "sha256": "C78E1CF347CA50C032376DD632B36B5369F43E836691996C0299148D33982FBB",
+        "durationUs": 130250000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-a-minor-idil-biret-youtube-hl-i15gsvu4",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:CCFFAA66C6491E77AC40EAA6305C85B0FEA967F4C8B3CFF41B2944E79F6E1B62",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:20E0AA42A459FF9137620B8466B51F2494C07EF2F7B4ADFB755F39038DD84C9E",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-a-minor-idil-biret-youtube-hl-i15gsvu4.m4a",
+        "objectKey": "rendered-performance/4d343aad2ba8b803d7d41d62a2f133b078e39c268337a0df2919bb53ec40b3b1.m4a",
+        "sha256": "4D343AAD2BA8B803D7D41D62A2F133B078E39C268337A0DF2919BB53EC40B3B1",
+        "durationUs": 107835011,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-a-minor-nikita-magaloff-youtube-knsvj8cinjy",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:EE49210762CEBEC57796EF71E1F7809C62E8DECA55863D99B9163CA64AEC0565",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:8E57B803A7391A9B8DB109AB3D68EFBF36814489C4BDBCD65DE1BFE73CD11B55",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-a-minor-nikita-magaloff-youtube-knsvj8cinjy.m4a",
+        "objectKey": "rendered-performance/b15c82029c8f23b6842c3be8ae258d4a35ebfa64897d0cce2f8717e64414eb27.m4a",
+        "sha256": "B15C82029C8F23B6842C3BE8AE258D4A35EBFA64897D0CCE2F8717E64414EB27",
+        "durationUs": 115560000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-a-minor-vladimir-ashkenazy-youtube-b9wxd-tu26q",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:E66F9189713AF5C088A663B3CA14D1994A42B76242D9FF603CEA0D1A6BA91D31",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:E000AA478E48FC46AACF81239331DBF51EACF0716B7FA2EA10E5555C091098A7",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-a-minor-vladimir-ashkenazy-youtube-b9wxd-tu26q.m4a",
+        "objectKey": "rendered-performance/1e9541065759a631fd8d5317362a1e894b7e58362179d5d338824439d1dad92a.m4a",
+        "sha256": "1E9541065759A631FD8D5317362A1E894B7E58362179D5D338824439D1DAD92A",
+        "durationUs": 109010000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-c-sharp-minor-arthur-rubinstein-youtube-775bu-imi7a",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:DB6E059C268F1486F24F25B8950116E07705A3A40A22C37C18C21C24C551330D",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:AE7E82D9B4BDF45DC7202556247EAFCD552992FF9CD90E2E64EE7C9B8DF4749E",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-c-sharp-minor-arthur-rubinstein-youtube-775bu-imi7a.m4a",
+        "objectKey": "rendered-performance/877b24904be3a8928749e746b6e242d9b40e13417e94afbc1b01cb25ab23c49b.m4a",
+        "sha256": "877B24904BE3A8928749E746B6E242D9B40E13417E94AFBC1B01CB25AB23C49B",
+        "durationUs": 226950000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-c-sharp-minor-claudio-arrau-youtube-9zyxyjqvkgo",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:6A1255824EC8FDD787A57B1850F1F6A84738B61A9E445546D33697ED51CF3F2E",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:038AF791F8581F7E93B4779A388529FEA1B902BB08A587074E803F8871CA67A6",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-c-sharp-minor-claudio-arrau-youtube-9zyxyjqvkgo.m4a",
+        "objectKey": "rendered-performance/1a3c77b08d0955dec733e671ef05ce8d396dc923c380a6f2a14095bf6c52cd39.m4a",
+        "sha256": "1A3C77B08D0955DEC733E671EF05CE8D396DC923C380A6F2A14095BF6C52CD39",
+        "durationUs": 261796009,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-c-sharp-minor-cyprien-katsaris-youtube-awhkj4efe8a",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:FD46717A00AE5978D3F3F0A3A9118A7831C160791DF6A0A3097BA0FB21A9E845",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:1D7C3E9B71C7E0DD02496EAFD7303FC2C66F94BC917ADA2809E3585EBD4E9E46",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-c-sharp-minor-cyprien-katsaris-youtube-awhkj4efe8a.m4a",
+        "objectKey": "rendered-performance/9513aa5ab0e90c7c0f208615c4e60709309befe7ccba786cb3ad7892766bf3db.m4a",
+        "sha256": "9513AA5AB0E90C7C0F208615C4E60709309BEFE7CCBA786CB3AD7892766BF3DB",
+        "durationUs": 233875011,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-c-sharp-minor-idil-biret-youtube-0tm6b6uptrc",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:3B5309A775EBCF3411A8F8D9EC68BDF6E0A77541203E93E203083B9800DE0B53",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:E31B82496546F8189AD38935B289A81A764CD58978748AC446B34ED165F9C658",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-c-sharp-minor-idil-biret-youtube-0tm6b6uptrc.m4a",
+        "objectKey": "rendered-performance/e5686c6e77ed61f4d0e47a90147ff4fddb5fd7aa8f59a9c4b69cf18a40ed9ff2.m4a",
+        "sha256": "E5686C6E77ED61F4D0E47A90147FF4FDDB5FD7AA8F59A9C4B69CF18A40ED9FF2",
+        "durationUs": 232941995,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-c-sharp-minor-maria-joao-pires-youtube-6gzibqjj5io",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:50112814F13B48B4F58C7959DD6E3046A72A9BD96A16E268DB2588ED613C9192",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:A319275E8E301CC4C030BA59BA39915FFE1A290E8162C3BF45FBB83E87AA3B15",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-c-sharp-minor-maria-joao-pires-youtube-6gzibqjj5io.m4a",
+        "objectKey": "rendered-performance/43331372fc6f14b8590b009d18e2adc8b75abd2fe1e89bc8bc27eff5f7661506.m4a",
+        "sha256": "43331372FC6F14B8590B009D18E2ADC8B75ABD2FE1E89BC8BC27EFF5F7661506",
+        "durationUs": 188295011,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "chopin-waltz-c-sharp-minor-vladimir-ashkenazy-youtube-drrybpmhu3c",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:4270029C3A1DCD32FAE5AD2C3FD250526643FB229035D46004782848252647CC",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:94C95420144814D05E4A83A6B795B3411165D9E1D53AC8BE15DC8354D70570AC",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "chopin-waltz-c-sharp-minor-vladimir-ashkenazy-youtube-drrybpmhu3c.m4a",
+        "objectKey": "rendered-performance/5cc30530df9b68f5b6cdb47dd1084b821971c88019bd3eb2509876bc9aa86c96.m4a",
+        "sha256": "5CC30530DF9B68F5B6CDB47DD1084B821971C88019BD3EB2509876BC9AA86C96",
+        "durationUs": 206440000,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "schumann-traumerei-arthur-rubinstein-youtube-itp2ofqpfd0",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:BB3FF1D7B4C89ABC8DD9616AD6CE067F514D997033D2BFD802D80A9E4B3073CE",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:E217B70808219868356B1B2BE6A4E8670244C0E3F44A5DB0048CBEADDCE78BC5",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "schumann-traumerei-arthur-rubinstein-youtube-itp2ofqpfd0.m4a",
+        "objectKey": "rendered-performance/bc362b1a4cfca4d473a0953d0af0b50f24356fe37893e23af154a8cfe60cbe20.m4a",
+        "sha256": "BC362B1A4CFCA4D473A0953D0AF0B50F24356FE37893E23AF154A8CFE60CBE20",
+        "durationUs": 169582993,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "schumann-traumerei-claudio-arrau-youtube-bohap1dqm8e",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:DDEB2FCC129431D8898958090DDABE218DF8CF9CC09F8DC593CEE2D1D849B210",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:0307BA46B9AF6BBDFF079AAF31BC68B20C3DD2BB50259544B2BBB557306A1918",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "schumann-traumerei-claudio-arrau-youtube-bohap1dqm8e.m4a",
+        "objectKey": "rendered-performance/597db72b97c38ae32dfdb7400e25b01b9e4203d294573ee7ca219f57d2a6848f.m4a",
+        "sha256": "597DB72B97C38AE32DFDB7400E25B01B9E4203D294573EE7CA219F57D2A6848F",
+        "durationUs": 180025011,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "schumann-traumerei-cyprien-katsaris-youtube-bdvjsb5lp94",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:47836E803E63EFA89D4BD298FABD69D5B0B6BE83A3F7B59CF995A546D832520F",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:FA660437EAAA5BEB4AC38EE9B63C48A39033126796814D83783749509DA3E137",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "schumann-traumerei-cyprien-katsaris-youtube-bdvjsb5lp94.m4a",
+        "objectKey": "rendered-performance/784f7c552423b03b34bd4bcf60d422d7069900cfee7e5df3375f81578583c635.m4a",
+        "sha256": "784F7C552423B03B34BD4BCF60D422D7069900CFEE7E5DF3375F81578583C635",
+        "durationUs": 173772993,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "schumann-traumerei-idil-biret-youtube-whi5xsg3sc8",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:DE10550DB5E4BD91ACC8B95C72F3BDBC0F4DE367409D47F5E57308BD0292F19C",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:3CF949FB3F8DCE540EB7FF071E7B9DBE123902F997F9FD12EB0E7DF631A0B5EE",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "schumann-traumerei-idil-biret-youtube-whi5xsg3sc8.m4a",
+        "objectKey": "rendered-performance/7dfdf8f9ef9e7c0dbbbaf2fb2f964e462605218cda0d81740b32b8e3d738e6fe.m4a",
+        "sha256": "7DFDF8F9EF9E7C0DBBBAF2FB2F964E462605218CDA0D81740B32B8E3D738E6FE",
+        "durationUs": 165211995,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "schumann-traumerei-maria-joao-pires-youtube-dzkyjvilrlc",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:B2ECE8DAC0DE6BD3779014CA53F94307CE96707E202644502F0171D8AEF5DED5",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:599D24C86881C16E862A0FDA2ADAD6411C209337538A63A95C5F84912FB25161",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "schumann-traumerei-maria-joao-pires-youtube-dzkyjvilrlc.m4a",
+        "objectKey": "rendered-performance/db2b24b5e82b0ad485f91413d4cd58f6e6e469e93032a539f0903f10ad8d3c48.m4a",
+        "sha256": "DB2B24B5E82B0AD485F91413D4CD58F6E6E469E93032A539F0903F10AD8D3C48",
+        "durationUs": 194846009,
+        "format": "audio/mp4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "storage": "cloudflare-r2"
+      }
+    },
+    {
+      "interpretationId": "schumann-traumerei-vladimir-ashkenazy-youtube-ry1ls57bvxg",
+      "engineId": "pianoai-salamander-16-layer-offline",
+      "rendererVersion": "1.2.0",
+      "interpretationSha256": "sha256:00E1B392E57265AADE4A977AE8DF12DD1452E34C135E05EEB1B58CD6D8B6C5D4",
+      "sampleManifestSha256": "sha256:DE28C5D43BD60A1E052A81DD7CC716A2A73AF3A737B4388A0ED2BD67C6CD99DA",
+      "losslessAudioSha256": "sha256:4A8D9947A75D6840512A5151E1DE8B9A7E29FBCAD34F32D95010244E05807287",
+      "source": {
+        "name": "Salamander Grand Piano V3 by Alexander Holm (@audio-samples MP3)",
+        "version": "1.0.5",
+        "license": "CC BY 3.0"
+      },
+      "audio": {
+        "fileName": "schumann-traumerei-vladimir-ashkenazy-youtube-ry1ls57bvxg.m4a",
+        "objectKey": "rendered-performance/c6c0f1c56eb0c9efc9c26217c5859ec367ae369ccf393c4595047c073ac2a2df.m4a",
+        "sha256": "C6C0F1C56EB0C9EFC9C26217C5859EC367AE369CCF393C4595047C073AC2A2DF",
+        "durationUs": 168415011,
         "format": "audio/mp4",
         "sampleRate": 44100,
         "channels": 2,

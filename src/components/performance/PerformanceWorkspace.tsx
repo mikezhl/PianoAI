@@ -441,6 +441,17 @@ export default function PerformanceWorkspace({
       : null,
     [playbackTarget, score],
   );
+  const standardizedPlaybackEndUs = useMemo(() => {
+    const timelineEndUs = playbackTimeline.originUs + playbackTimeline.durationMs * 1000;
+    const renderedDurationUs = selectedReference?.renderedAudio?.durationUs;
+    const isFullScore = score
+      && playbackTickBounds
+      && playbackTickBounds.startTick <= 0
+      && playbackTickBounds.endTick >= score.totalTicks;
+    return isFullScore && renderedDurationUs != null
+      ? Math.max(timelineEndUs, renderedDurationUs)
+      : timelineEndUs;
+  }, [playbackTickBounds, playbackTimeline.durationMs, playbackTimeline.originUs, score, selectedReference]);
   const playbackCursorFrames = useMemo(
     () => buildPlaybackCursorFrames(standardizedNotes),
     [standardizedNotes],
@@ -630,7 +641,7 @@ export default function PerformanceWorkspace({
       }
       if (playbackSessionRef.current !== session) return;
       const startSeconds = (playbackTimeline.originUs + startPositionMs * 1000) / 1_000_000;
-      const endSeconds = (playbackTimeline.originUs + playbackTimeline.durationMs * 1000) / 1_000_000;
+      const endSeconds = standardizedPlaybackEndUs / 1_000_000;
       audio.currentTime = Math.max(0, Math.min(endSeconds, startSeconds));
       await audio.play();
       if (playbackSessionRef.current !== session) return;
@@ -644,7 +655,7 @@ export default function PerformanceWorkspace({
           0,
           (audio.currentTime * 1_000_000 - playbackTimeline.originUs) / 1000,
         );
-        if (audio.currentTime >= endSeconds || nextPosition >= playbackTimeline.durationMs) {
+        if (audio.currentTime >= endSeconds) {
           audio.pause();
           updatePlaybackPosition(playbackTimeline.durationMs);
           standardizedPlaybackActiveRef.current = false;
@@ -666,7 +677,7 @@ export default function PerformanceWorkspace({
         console.error("Failed to play rendered standardized performance", error);
       }
     }
-  }, [cancelPlaybackFrame, onToggleScorePlayback, playbackTimeline.durationMs, playbackTimeline.originUs, scorePlaybackActive, standardizedPlaybackAvailable, stopOriginalPlayback, updatePlaybackPosition]);
+  }, [cancelPlaybackFrame, onToggleScorePlayback, playbackTimeline.durationMs, playbackTimeline.originUs, scorePlaybackActive, standardizedPlaybackAvailable, standardizedPlaybackEndUs, stopOriginalPlayback, updatePlaybackPosition]);
 
   const startOriginalPlaybackAt = useCallback(async (requestedPositionMs: number, stopScore = true) => {
     const audio = originalAudioRef.current;
@@ -984,10 +995,7 @@ export default function PerformanceWorkspace({
             onTimeUpdate={(event) => {
               if (!standardizedPlaybackActiveRef.current) return;
               const audio = event.currentTarget;
-              const endSeconds = (
-                playbackTimeline.originUs
-                + playbackTimeline.durationMs * 1000
-              ) / 1_000_000;
+              const endSeconds = standardizedPlaybackEndUs / 1_000_000;
               if (audio.currentTime >= endSeconds) {
                 audio.pause();
                 updatePlaybackPosition(playbackTimeline.durationMs);

@@ -153,6 +153,7 @@ export interface RenderedPerformanceCatalogEntry {
   rendererVersion: string;
   interpretationSha256: string;
   sampleManifestSha256: string;
+  losslessAudioSha256: string;
   source: RenderedPerformanceSource;
   audio: RenderedPerformanceAudioEvidence;
 }

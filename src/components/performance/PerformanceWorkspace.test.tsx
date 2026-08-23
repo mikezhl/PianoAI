@@ -539,7 +539,7 @@ describe("PerformanceWorkspace", () => {
     const progress = container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement;
     expect(playButton.getAttribute("aria-label")).toBe("播放标准化演绎");
     expect(progress).not.toBeNull();
-    expect(Number(progress.max)).toBeGreaterThan(0);
+    expect(Number(progress.max)).toBe(1_000);
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-active-groups")).toBe("group");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-follow-active")).toBe("false");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-show-active-cursor")).toBe("true");
@@ -552,6 +552,11 @@ describe("PerformanceWorkspace", () => {
     standardizedAudio.currentTime = 0.25;
     await act(async () => standardizedAudio.dispatchEvent(new Event("timeupdate")));
     expect(Number(progress.value)).toBe(250);
+    vi.mocked(HTMLMediaElement.prototype.pause).mockClear();
+    standardizedAudio.currentTime = 1.1;
+    await act(async () => standardizedAudio.dispatchEvent(new Event("timeupdate")));
+    expect(Number(progress.value)).toBe(1_000);
+    expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
     await act(async () => playButton.click());
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(progress, "750");

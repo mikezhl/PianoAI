@@ -52,6 +52,7 @@
         "rendererVersion",
         "interpretationSha256",
         "sampleManifestSha256",
+        "losslessAudioSha256",
         "source",
         "audio"
       ],
@@ -61,6 +62,7 @@
         "rendererVersion": { "type": "string", "minLength": 1 },
         "interpretationSha256": { "type": "string", "pattern": "^sha256:[0-9A-F]{64}$" },
         "sampleManifestSha256": { "type": "string", "pattern": "^sha256:[0-9A-F]{64}$" },
+        "losslessAudioSha256": { "type": "string", "pattern": "^sha256:[0-9A-F]{64}$" },
         "source": { "$ref": "#/$defs/source" },
         "audio": { "$ref": "#/$defs/audio" }
       },
