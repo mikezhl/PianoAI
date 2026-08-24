@@ -62,7 +62,7 @@ button:focus-visible {
 
 .app-shell {
   --topbar-height: 64px;
-  --keyboard-height: max(176px, calc(var(--viewport-short-edge) * 0.31));
+  --keyboard-height: clamp(176px, calc(var(--viewport-short-edge) * 0.24), 216px);
   --controls-gap: 24px;
   position: relative;
   display: grid;

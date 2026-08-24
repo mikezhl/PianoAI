@@ -34,10 +34,11 @@ The transform applies to the whole product, including the top bar, menus, score,
 
 The root document remains fixed to the visible viewport with overflow hidden. Scrolling belongs to explicit inner regions such as the score, library, analysis list, and detail panel.
 
-### 1.3 Compact and regular sizing
+### 1.3 Viewport size classes
 
 The practice layout keeps the same three structural rows: top bar, score workspace, and keyboard. Only their density changes.
 
+- `desktop`: 64 px top bar and a keyboard clamped to 176-216 px from the short edge.
 - `compact`: 52 px top bar and a keyboard clamped to 96-128 px from the short edge.
 - `regular`: 56 px top bar and a keyboard clamped to 118-168 px from the short edge.
 - Top-bar text that is not essential is hidden in `compact`, while icon buttons retain accessible names and stable hit areas.
