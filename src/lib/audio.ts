@@ -179,6 +179,10 @@ async function getInstrument(): Promise<InstrumentLike | null> {
   }
 }
 
+export async function preparePianoPlayback(): Promise<boolean> {
+  return Boolean(await getInstrument());
+}
+
 export async function playGroups(
   groups: NoteGroup[],
   duration = "8n",

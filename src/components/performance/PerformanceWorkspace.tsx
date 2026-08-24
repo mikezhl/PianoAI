@@ -10,12 +10,8 @@ import {
 import { getSelectedGroups } from "../../lib/practice";
 import { formatPlaybackTime } from "../../lib/playbackTiming";
 import {
-  scorePositionToTimelineTick,
-  scorePositionToTick,
   scoreRangeToTickBounds,
   tickBoundsToScoreRange,
-  tickToScorePosition,
-  timelineTickToScorePosition,
 } from "../../lib/scoreIdentity";
 import {
   buildTempoProfile,
@@ -153,6 +149,20 @@ function buildPlaybackTimeline(notes: PerformancePlaybackNote[]) {
   return { originUs, durationMs: Math.max(0, (endUs - originUs) / 1000) };
 }
 
+function layoutOffsetWithinAncestor(element: HTMLElement, ancestor: HTMLElement): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  let current: HTMLElement | null = element;
+
+  while (current && current !== ancestor) {
+    x += current.offsetLeft;
+    y += current.offsetTop;
+    current = current.offsetParent as HTMLElement | null;
+  }
+
+  return { x, y };
+}
+
 interface PlaybackCursorFrame {
   tick: number;
   groupIds: string[];
@@ -258,14 +268,12 @@ export default function PerformanceWorkspace({
   const originalPlaybackSessionRef = useRef(0);
   const standardizedPlaybackActiveRef = useRef(false);
   const standardizedPlaybackSourceRef = useRef<StandardizedPlaybackSource | null>(null);
+  const originalPlaybackActiveRef = useRef(false);
   const playbackStartedAtRef = useRef<number | null>(null);
   const playbackStartPositionRef = useRef(0);
   const playbackPositionRef = useRef(0);
   const playbackDurationRef = useRef(0);
   const playbackLastUiUpdateRef = useRef(0);
-  const resumeAfterSeekRef = useRef(false);
-  const resumeOriginalAfterSeekRef = useRef(false);
-  const resumeScoreAfterSeekRef = useRef(false);
   const scoreSeekPositionRef = useRef(0);
   const referenceRestoreTickRef = useRef<number | null>(null);
   const seekingRef = useRef(false);
@@ -447,9 +455,11 @@ export default function PerformanceWorkspace({
   const playbackTimeline = useMemo(() => buildPlaybackTimeline(standardizedNotes), [standardizedNotes]);
   const playbackTickBounds = useMemo(
     () => score && playbackTarget
-      ? scoreRangeToTickBounds(score, playbackTarget.range)
+      ? selectedReference
+        ? interpretationRangeTickBounds(score, playbackTarget.range, selectedReference)
+        : scoreRangeToTickBounds(score, playbackTarget.range)
       : null,
-    [playbackTarget, score],
+    [playbackTarget, score, selectedReference],
   );
   const standardizedPlaybackEndUs = useMemo(() => {
     const timelineEndUs = playbackTimeline.originUs + playbackTimeline.durationMs * 1000;
@@ -493,12 +503,7 @@ export default function PerformanceWorkspace({
     if (!score || !selectedReference || !playbackTickBounds || playbackTimeline.durationMs <= 0) return 0;
     if (tick <= playbackTickBounds.startTick) return 0;
     if (tick >= playbackTickBounds.endTick) return playbackTimeline.durationMs;
-    const writtenPosition = tickToScorePosition(score, tick);
-    const timelineTick = scorePositionToTimelineTick(score, {
-      ...writtenPosition,
-      playbackOccurrence: 0,
-    });
-    const mapped = interpolatePerformanceTime(score, selectedReference.timeMap, timelineTick);
+    const mapped = interpolatePerformanceTime(score, selectedReference.timeMap, tick);
     return Math.max(0, Math.min(
       playbackTimeline.durationMs,
       ((mapped?.timeUs ?? playbackTimeline.originUs) - playbackTimeline.originUs) / 1000,
@@ -514,9 +519,7 @@ export default function PerformanceWorkspace({
       playbackTimeline.originUs + positionMs * 1000,
     );
     if (timelineTick == null) return null;
-    const writtenPosition = timelineTickToScorePosition(score, timelineTick);
-    const writtenTick = scorePositionToTick(score, writtenPosition);
-    return Math.max(playbackTickBounds.startTick, Math.min(playbackTickBounds.endTick, writtenTick));
+    return Math.max(playbackTickBounds.startTick, Math.min(playbackTickBounds.endTick, timelineTick));
   }, [playbackTickBounds, playbackTimeline.durationMs, playbackTimeline.originUs, score, selectedReference]);
   const scorePositionAtTick = useCallback((tick: number) => {
     if (!playbackTickBounds || scorePlaybackDurationMs <= 0) return 0;
@@ -567,6 +570,7 @@ export default function PerformanceWorkspace({
   }, []);
 
   const stopOriginalPlayback = useCallback(() => {
+    originalPlaybackActiveRef.current = false;
     originalPlaybackSessionRef.current += 1;
     cancelOriginalPlaybackFrame();
     originalAudioRef.current?.pause();
@@ -670,6 +674,7 @@ export default function PerformanceWorkspace({
     const session = playbackSessionRef.current;
     standardizedPlaybackActiveRef.current = true;
     standardizedPlaybackSourceRef.current = useRenderedAudio ? "rendered" : "sampler";
+    setIsPlaying(true);
     cancelPlaybackFrame();
     playbackLastUiUpdateRef.current = 0;
     updatePlaybackPosition(startPositionMs);
@@ -677,7 +682,6 @@ export default function PerformanceWorkspace({
     if (!useRenderedAudio) {
       playbackStartedAtRef.current = null;
       playbackStartPositionRef.current = startPositionMs;
-      setIsPlaying(true);
       const remainingDurationMs = await playPerformanceNotes(standardizedNotes, {
         startOffsetMs: startPositionMs,
       });
@@ -785,6 +789,8 @@ export default function PerformanceWorkspace({
     pausePlayback();
     originalPlaybackSessionRef.current += 1;
     const session = originalPlaybackSessionRef.current;
+    originalPlaybackActiveRef.current = true;
+    setIsOriginalPlaying(true);
     cancelOriginalPlaybackFrame();
     const startPositionMs = requestedPositionMs >= playbackTimeline.durationMs - 1
       ? 0
@@ -810,6 +816,10 @@ export default function PerformanceWorkspace({
           originalPlaybackFrameRef.current = null;
           return;
         }
+        if (seekingRef.current) {
+          originalPlaybackFrameRef.current = requestAnimationFrame(advanceOriginal);
+          return;
+        }
         if (audio.currentTime >= originalPlaybackWindow.endSeconds) {
           stopOriginalPlayback();
           updatePlaybackPosition(playbackTimeline.durationMs);
@@ -826,6 +836,7 @@ export default function PerformanceWorkspace({
       originalPlaybackFrameRef.current = requestAnimationFrame(advanceOriginal);
     } catch (error) {
       if (originalPlaybackSessionRef.current !== session) return;
+      originalPlaybackActiveRef.current = false;
       setIsOriginalPlaying(false);
       console.error("Failed to play original reference audio", error);
     }
@@ -864,11 +875,15 @@ export default function PerformanceWorkspace({
 
   const selectPlaybackMode = useCallback((nextMode: PlaybackMode) => {
     if (nextMode === playbackMode) return;
-    const wasPlaying = selectedModeIsPlaying;
+    const wasPlaying = playbackMode === "score"
+      ? scorePlaybackActive
+      : playbackMode === "original"
+        ? originalPlaybackActiveRef.current
+        : standardizedPlaybackActiveRef.current;
 
-    if (playbackMode === "score" && scorePlaybackActive) onToggleScorePlayback();
-    if (playbackMode === "standardized" && isPlaying) pausePlayback();
-    if (playbackMode === "original" && isOriginalPlaying) pauseOriginalPlayback();
+    if (playbackMode === "score") onToggleScorePlayback();
+    if (playbackMode === "standardized") pausePlayback();
+    if (playbackMode === "original") pauseOriginalPlayback();
     const scoreTick = currentScoreTick();
 
     const performancePosition = scoreTick == null
@@ -902,7 +917,6 @@ export default function PerformanceWorkspace({
     scorePlaybackActive,
     scorePlaybackPositionMs,
     scorePositionAtTick,
-    selectedModeIsPlaying,
     startOriginalPlaybackAt,
     startPlaybackAt,
     pauseOriginalPlayback,
@@ -916,11 +930,11 @@ export default function PerformanceWorkspace({
       return;
     }
     if (playbackMode === "original") {
-      if (isOriginalPlaying) pauseOriginalPlayback();
+      if (originalPlaybackActiveRef.current) pauseOriginalPlayback();
       else void startOriginalPlaybackAt(playbackPositionRef.current);
       return;
     }
-    if (isPlaying) pausePlayback();
+    if (standardizedPlaybackActiveRef.current) pausePlayback();
     else void startPlaybackAt(playbackPositionRef.current);
   }, [
     isOriginalPlaying,
@@ -938,14 +952,13 @@ export default function PerformanceWorkspace({
 
   const toggleRenderedStandardizedAudio = useCallback(() => {
     const nextUseRenderedAudio = !useRenderedStandardizedAudio;
-    const resumePlayback = playbackMode === "standardized" && isPlaying;
+    const resumePlayback = playbackMode === "standardized" && standardizedPlaybackActiveRef.current;
     if (resumePlayback) pausePlayback();
     setUseRenderedStandardizedAudio(nextUseRenderedAudio);
     if (resumePlayback) {
       void startPlaybackAt(playbackPositionRef.current, false, nextUseRenderedAudio);
     }
   }, [
-    isPlaying,
     pausePlayback,
     playbackMode,
     startPlaybackAt,
@@ -955,27 +968,21 @@ export default function PerformanceWorkspace({
   const beginProgressSeek = useCallback(() => {
     if (seekingRef.current) return;
     seekingRef.current = true;
-    resumeScoreAfterSeekRef.current = playbackMode === "score" && scorePlaybackActive;
-    resumeAfterSeekRef.current = playbackMode === "standardized" && isPlaying;
-    resumeOriginalAfterSeekRef.current = playbackMode === "original" && isOriginalPlaying;
-    if (resumeScoreAfterSeekRef.current) onToggleScorePlayback();
-    if (resumeAfterSeekRef.current) pausePlayback();
-    if (resumeOriginalAfterSeekRef.current) pauseOriginalPlayback();
-  }, [isOriginalPlaying, isPlaying, onToggleScorePlayback, pauseOriginalPlayback, pausePlayback, playbackMode, scorePlaybackActive]);
+    if (playbackMode === "score") onToggleScorePlayback();
+    if (playbackMode === "standardized") pausePlayback();
+  }, [onToggleScorePlayback, pausePlayback, playbackMode]);
 
   const commitProgressSeek = useCallback(() => {
     if (!seekingRef.current) return;
     seekingRef.current = false;
-    const shouldResume = resumeAfterSeekRef.current;
-    const shouldResumeOriginal = resumeOriginalAfterSeekRef.current;
-    const shouldResumeScore = resumeScoreAfterSeekRef.current;
-    resumeAfterSeekRef.current = false;
-    resumeOriginalAfterSeekRef.current = false;
-    resumeScoreAfterSeekRef.current = false;
-    if (shouldResumeScore) onStartScorePlaybackAt(scoreSeekPositionRef.current);
-    else if (shouldResume) void startPlaybackAt(playbackPositionRef.current);
-    else if (shouldResumeOriginal) void startOriginalPlaybackAt(playbackPositionRef.current);
-  }, [onStartScorePlaybackAt, startOriginalPlaybackAt, startPlaybackAt]);
+    if (playbackMode === "score") {
+      onStartScorePlaybackAt(scoreSeekPositionRef.current);
+    } else if (playbackMode === "standardized") {
+      void startPlaybackAt(playbackPositionRef.current);
+    } else {
+      void startOriginalPlaybackAt(playbackPositionRef.current);
+    }
+  }, [onStartScorePlaybackAt, playbackMode, startOriginalPlaybackAt, startPlaybackAt]);
 
   const updateTransportPosition = useCallback((positionMs: number) => {
     if (playbackMode === "score") {
@@ -983,8 +990,66 @@ export default function PerformanceWorkspace({
       onSeekScorePlayback(positionMs);
     } else {
       updatePlaybackPosition(positionMs);
+      if (playbackMode === "original" && originalPlaybackActiveRef.current && originalAudioRef.current && originalPlaybackWindow) {
+        const requestedSeconds = (playbackTimeline.originUs + positionMs * 1000) / 1_000_000;
+        originalAudioRef.current.currentTime = Math.max(
+          originalPlaybackWindow.startSeconds,
+          Math.min(originalPlaybackWindow.endSeconds, requestedSeconds),
+        );
+      }
     }
-  }, [onSeekScorePlayback, playbackMode, updatePlaybackPosition]);
+  }, [
+    onSeekScorePlayback,
+    originalPlaybackWindow,
+    playbackMode,
+    playbackTimeline.originUs,
+    updatePlaybackPosition,
+  ]);
+
+  const seekTransportAtPointer = useCallback((element: HTMLInputElement, clientX: number, clientY: number) => {
+    if (transportDurationMs <= 0) return;
+    const appShell = element.closest<HTMLElement>(".app-shell");
+    let localX: number;
+    let width: number;
+
+    if (appShell?.dataset.layoutMode === "rotated-long-edge") {
+      const transform = window.getComputedStyle(appShell).transform;
+      if (transform && transform !== "none") {
+        const appPoint = new DOMPoint(clientX, clientY).matrixTransform(new DOMMatrixReadOnly(transform).inverse());
+        localX = appPoint.x - layoutOffsetWithinAncestor(element, appShell).x;
+        width = element.offsetWidth;
+      } else {
+        const bounds = element.getBoundingClientRect();
+        localX = clientX - bounds.left;
+        width = bounds.width;
+      }
+    } else {
+      const bounds = element.getBoundingClientRect();
+      localX = clientX - bounds.left;
+      width = bounds.width;
+    }
+
+    const ratio = Math.max(0, Math.min(1, localX / Math.max(1, width)));
+    updateTransportPosition(ratio * transportDurationMs);
+  }, [transportDurationMs, updateTransportPosition]);
+
+  const handleProgressPointerDown = useCallback((event: React.PointerEvent<HTMLInputElement>) => {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    beginProgressSeek();
+    seekTransportAtPointer(event.currentTarget, event.clientX, event.clientY);
+  }, [beginProgressSeek, seekTransportAtPointer]);
+
+  const handleProgressPointerMove = useCallback((event: React.PointerEvent<HTMLInputElement>) => {
+    if (!seekingRef.current) return;
+    seekTransportAtPointer(event.currentTarget, event.clientX, event.clientY);
+  }, [seekTransportAtPointer]);
+
+  const handleProgressPointerEnd = useCallback((event: React.PointerEvent<HTMLInputElement>) => {
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    commitProgressSeek();
+  }, [commitProgressSeek]);
 
   useEffect(() => {
     const tick = referenceRestoreTickRef.current;
@@ -1020,8 +1085,8 @@ export default function PerformanceWorkspace({
         disabled={catalogLoadState === "loading" || referenceEntries.length === 0}
         onToggle={() => setOpenMenu((current) => current === "reference" ? null : "reference")}
         onSelect={(value) => {
-          if (playbackMode === "score" && scorePlaybackActive) onToggleScorePlayback();
-          if (playbackMode === "standardized" && isPlaying) pausePlayback();
+          if (playbackMode === "score") onToggleScorePlayback();
+          if (playbackMode === "standardized") pausePlayback();
           if (playbackMode === "original") pauseOriginalPlayback();
           referenceRestoreTickRef.current = currentScoreTick();
           setSelectedReferenceId(value);
@@ -1078,7 +1143,7 @@ export default function PerformanceWorkspace({
             preload="metadata"
             hidden
             onTimeUpdate={(event) => {
-              if (!originalPlaybackWindow) return;
+              if (!originalPlaybackWindow || !originalPlaybackActiveRef.current || seekingRef.current) return;
               const audio = event.currentTarget;
               if (audio.currentTime >= originalPlaybackWindow.endSeconds) {
                 audio.pause();
@@ -1090,12 +1155,18 @@ export default function PerformanceWorkspace({
                 Math.max(0, (audio.currentTime * 1_000_000 - playbackTimeline.originUs) / 1000),
               );
             }}
-            onPause={() => {
+            onPause={(event) => {
+              if (seekingRef.current || !event.currentTarget.paused || !originalPlaybackActiveRef.current) return;
+              originalPlaybackActiveRef.current = false;
               cancelOriginalPlaybackFrame();
               setIsOriginalPlaying(false);
             }}
-            onPlay={() => setIsOriginalPlaying(true)}
-            onEnded={() => {
+            onPlay={() => {
+              if (originalPlaybackActiveRef.current) setIsOriginalPlaying(true);
+            }}
+            onEnded={(event) => {
+              if (seekingRef.current || !event.currentTarget.ended || !originalPlaybackActiveRef.current) return;
+              originalPlaybackActiveRef.current = false;
               originalPlaybackSessionRef.current += 1;
               cancelOriginalPlaybackFrame();
               setIsOriginalPlaying(false);
@@ -1264,12 +1335,10 @@ export default function PerformanceWorkspace({
                 aria-valuetext={`${formatPlaybackTime(transportPositionMs)} / ${formatPlaybackTime(transportDurationMs)}`}
                 title={`${formatPlaybackTime(transportPositionMs)} / ${formatPlaybackTime(transportDurationMs)}`}
                 onChange={(event) => updateTransportPosition(Number(event.target.value))}
-                onPointerDown={(event) => {
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  beginProgressSeek();
-                }}
-                onPointerUp={commitProgressSeek}
-                onPointerCancel={commitProgressSeek}
+                onPointerDown={handleProgressPointerDown}
+                onPointerMove={handleProgressPointerMove}
+                onPointerUp={handleProgressPointerEnd}
+                onPointerCancel={handleProgressPointerEnd}
                 onKeyDown={(event) => {
                   if (["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key)) {
                     beginProgressSeek();

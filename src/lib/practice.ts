@@ -7,6 +7,49 @@ export interface LoopStep {
   groups: NoteGroup[];
 }
 
+export interface ScorePlaybackStep {
+  timelineTick: number;
+  writtenTick: number;
+  playbackOccurrence: number;
+  groups: NoteGroup[];
+}
+
+export function buildScorePlaybackSteps(score: ScoreData): ScorePlaybackStep[] {
+  const groupsByMeasure = new Map<number, NoteGroup[]>();
+  for (const group of score.noteGroups) {
+    groupsByMeasure.set(group.measureIndex, [...(groupsByMeasure.get(group.measureIndex) ?? []), group]);
+  }
+
+  const occurrences = score.measurePlaybackOrder?.length
+    ? score.measurePlaybackOrder
+    : score.measureStarts.map((timelineStartTick, measureIndex) => ({
+      measureIndex,
+      playbackOccurrence: 0,
+      timelineStartTick,
+      durationTicks: score.measureDurations[measureIndex] ?? 0,
+    }));
+  const groupsByTimelineTick = new Map<number, ScorePlaybackStep>();
+
+  for (const occurrence of occurrences) {
+    for (const group of groupsByMeasure.get(occurrence.measureIndex) ?? []) {
+      const timelineTick = occurrence.timelineStartTick + group.startTick;
+      const current = groupsByTimelineTick.get(timelineTick);
+      if (current) {
+        current.groups.push(group);
+      } else {
+        groupsByTimelineTick.set(timelineTick, {
+          timelineTick,
+          writtenTick: group.absoluteTick,
+          playbackOccurrence: occurrence.playbackOccurrence,
+          groups: [group],
+        });
+      }
+    }
+  }
+
+  return [...groupsByTimelineTick.values()].sort((left, right) => left.timelineTick - right.timelineTick);
+}
+
 export function getGroupMidis(groups: NoteGroup[]): number[] {
   return [...new Set(groups.flatMap((group) => group.notes.map((note) => note.midi)))].sort((a, b) => a - b);
 }

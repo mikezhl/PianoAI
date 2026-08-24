@@ -13,20 +13,17 @@ import {
   handleMidiMonitorEvent,
   playGroups,
   playMidiNotes,
+  preparePianoPlayback,
   resetMidiMonitor,
 } from "./lib/audio";
 import { loadAnalysis } from "./lib/analysis/loadAnalysis";
 import { readScoreXmlFromFile, readScoreXmlFromUrl } from "./lib/fileImport";
-import {
-  getGroupsAtTick,
-  getStepTicks,
-  groupsContainAllPressed,
-  parseMusicXml,
-} from "./lib/musicXml";
+import { groupsContainAllPressed, parseMusicXml } from "./lib/musicXml";
 import { useMidi } from "./lib/midi";
 import { sha256Text } from "./lib/scoreIdentity";
 import {
   buildLoopSteps,
+  buildScorePlaybackSteps,
   getGroupMidis,
   handEnabled,
 } from "./lib/practice";
@@ -126,6 +123,7 @@ export default function App() {
   const lastConsumedInputEventRef = useRef(0);
   const pointerPressedNotesRef = useRef<Set<number>>(new Set());
   const scoreLoadSessionRef = useRef(0);
+  const scorePlaybackStartSessionRef = useRef(0);
   const [score, setScore] = useState<ScoreData | null>(null);
   const [scoreIdentity, setScoreIdentity] = useState<ScoreIdentity | null>(null);
   const [appMode, setAppMode] = useState<AppMode>("practice");
@@ -134,7 +132,9 @@ export default function App() {
   const [analysisLoadError, setAnalysisLoadError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isScorePlaybackStarting, setIsScorePlaybackStarting] = useState(false);
   const [scorePlaybackSeeked, setScorePlaybackSeeked] = useState(false);
+  const [scorePlaybackPositionTickOverride, setScorePlaybackPositionTickOverride] = useState<number | null>(null);
   const [followLeft, setFollowLeft] = useState(false);
   const [followRight, setFollowRight] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -173,21 +173,26 @@ export default function App() {
 
   const loadScoreXml = useCallback((xml: string, fileName: string) => {
     const parsed = parseMusicXml(xml, fileName);
+    scorePlaybackStartSessionRef.current += 1;
     cancelScheduledPlayback();
     setScore(parsed);
     setImportError(null);
     setIsPlaying(false);
+    setIsScorePlaybackStarting(false);
     setScorePlaybackSeeked(false);
+    setScorePlaybackPositionTickOverride(null);
     setCurrentStepIndex(0);
     setSelection({ range: null, loopIndex: 0 });
     setHoveredGroupId(null);
     setScoreZoomMax(MAX_SCORE_ZOOM);
   }, []);
 
-  const stepTicks = useMemo(() => getStepTicks(score), [score]);
-  const activeTick = stepTicks[currentStepIndex]
-    ?? (currentStepIndex >= stepTicks.length ? score?.totalTicks ?? 0 : 0);
-  const activeGroups = useMemo(() => getGroupsAtTick(score, activeTick), [score, activeTick]);
+  const scorePlaybackSteps = useMemo(() => score ? buildScorePlaybackSteps(score) : [], [score]);
+  const scorePlaybackTimelineTicks = score?.timelineTotalTicks ?? score?.totalTicks ?? 0;
+  const activePlaybackStep = scorePlaybackSteps[currentStepIndex] ?? null;
+  const activePlaybackTick = activePlaybackStep?.timelineTick
+    ?? (currentStepIndex >= scorePlaybackSteps.length ? scorePlaybackTimelineTicks : 0);
+  const activeGroups = activePlaybackStep?.groups ?? [];
   const {
     selectedIds,
     selectedGroups,
@@ -229,21 +234,26 @@ export default function App() {
     () => loopTargetGroups.filter((group) => !handEnabled(group, followLeft, followRight)),
     [followLeft, followRight, loopTargetGroups],
   );
+  const selectedStartPlaybackTick = selectedStartGroup
+    ? scorePlaybackSteps.find((step) => step.groups.some((group) => group.id === selectedStartGroup.id))?.timelineTick
+      ?? selectedStartGroup.absoluteTick
+    : null;
   const hoveredGroup = score?.noteGroups.find((group) => group.id === hoveredGroupId) ?? null;
+  const usesLoopPlayback = selectedGroups.length > 1 && loopSteps.length > 0;
   const practicePositionTick = loopTargetStep?.tick
-    ?? (!isPlaying && selectedStartGroup && !scorePlaybackSeeked
-      ? selectedStartGroup.absoluteTick
-      : activeTick);
-  const scorePlaybackStartTick = selectedGroups.length > 1 && loopSteps.length > 0
+    ?? (!isPlaying && selectedStartPlaybackTick != null && !scorePlaybackSeeked
+      ? selectedStartPlaybackTick
+      : scorePlaybackPositionTickOverride ?? activePlaybackTick);
+  const scorePlaybackStartTick = usesLoopPlayback
     ? loopSteps[0].tick
     : 0;
-  const scorePlaybackEndTick = selectedGroups.length > 1 && loopSteps.length > 0
+  const scorePlaybackEndTick = usesLoopPlayback
     ? Math.min(
       score?.totalTicks ?? 0,
       loopSteps[loopSteps.length - 1].tick
         + Math.max(1, ...loopSteps[loopSteps.length - 1].groups.map((group) => group.durationTicks)),
     )
-    : score?.totalTicks ?? 0;
+    : scorePlaybackTimelineTicks;
   const scorePlaybackPositionMs = ticksToMilliseconds(
     Math.max(0, practicePositionTick - scorePlaybackStartTick),
     playbackBpm,
@@ -253,13 +263,14 @@ export default function App() {
     playbackBpm,
   );
   const practiceCurrentTime = formatPlaybackTime(ticksToMilliseconds(practicePositionTick, playbackBpm));
-  const practiceTotalTime = formatPlaybackTime(ticksToMilliseconds(score?.totalTicks ?? 0, playbackBpm));
+  const practiceTotalTime = formatPlaybackTime(ticksToMilliseconds(scorePlaybackTimelineTicks, playbackBpm));
   const [scoreZoom, setScoreZoom] = useState(100);
   const [scoreZoomMax, setScoreZoomMax] = useState(MAX_SCORE_ZOOM);
   const [scoreZoomPanelOpen, setScoreZoomPanelOpen] = useState(false);
 
   useEffect(() => {
     setScorePlaybackSeeked(false);
+    setScorePlaybackPositionTickOverride(null);
   }, [selection.range?.endTick, selection.range?.hands, selection.range?.startTick]);
 
   useEffect(() => {
@@ -377,20 +388,28 @@ export default function App() {
     }));
   }, [loopSteps.length]);
 
+  const stopScorePlayback = useCallback(() => {
+    scorePlaybackStartSessionRef.current += 1;
+    cancelScheduledPlayback();
+    setIsScorePlaybackStarting(false);
+    setIsPlaying(false);
+  }, []);
+
   const advanceStep = useCallback(() => {
-    if (!score || stepTicks.length === 0) {
+    if (!score || scorePlaybackSteps.length === 0) {
       return;
     }
 
+    setScorePlaybackPositionTickOverride(null);
     setCurrentStepIndex((current) => {
-      if (current >= stepTicks.length - 1) {
+      if (current >= scorePlaybackSteps.length - 1) {
         setIsPlaying(false);
-        return stepTicks.length;
+        return scorePlaybackSteps.length;
       }
 
       return current + 1;
     });
-  }, [score, stepTicks.length]);
+  }, [score, scorePlaybackSteps.length]);
 
   const setScorePlaybackPosition = useCallback((positionMs: number, startPlayback: boolean) => {
     if (!score || scorePlaybackDurationMs <= 0) return;
@@ -405,19 +424,21 @@ export default function App() {
           ? index
           : nearestIndex, 0);
       setSelection((current) => ({ ...current, loopIndex }));
+      setScorePlaybackPositionTickOverride(null);
       setIsPlaying(startPlayback);
       return;
     }
 
     let low = 0;
-    let high = stepTicks.length;
+    let high = scorePlaybackSteps.length;
     while (low < high) {
       const middle = (low + high) >>> 1;
-      if (stepTicks[middle] <= targetTick) low = middle + 1;
+      if (scorePlaybackSteps[middle].timelineTick <= targetTick) low = middle + 1;
       else high = middle;
     }
-    const nextIndex = ratio >= 1 ? stepTicks.length : Math.max(0, low - 1);
+    const nextIndex = ratio >= 1 ? scorePlaybackSteps.length : Math.max(0, low - 1);
     setCurrentStepIndex(nextIndex);
+    setScorePlaybackPositionTickOverride(targetTick);
     setScorePlaybackSeeked(ratio < 1);
     setIsPlaying(startPlayback);
   }, [
@@ -427,10 +448,11 @@ export default function App() {
     scorePlaybackEndTick,
     scorePlaybackStartTick,
     selectedGroups.length,
-    stepTicks,
+    scorePlaybackSteps,
   ]);
 
   const seekScorePlayback = useCallback((positionMs: number) => {
+    scorePlaybackStartSessionRef.current += 1;
     setScorePlaybackPosition(positionMs, false);
   }, [setScorePlaybackPosition]);
 
@@ -440,7 +462,16 @@ export default function App() {
       return;
     }
     if (midi.status === "idle") void requestAccess();
-    setScorePlaybackPosition(positionMs, true);
+    const session = scorePlaybackStartSessionRef.current + 1;
+    scorePlaybackStartSessionRef.current = session;
+    cancelScheduledPlayback();
+    setIsScorePlaybackStarting(true);
+    void preparePianoPlayback().then((ready) => {
+      if (scorePlaybackStartSessionRef.current !== session) return;
+      setIsScorePlaybackStarting(false);
+      if (!ready) return;
+      setScorePlaybackPosition(positionMs, true);
+    });
   }, [midi.status, requestAccess, score, setScorePlaybackPosition]);
 
   const handleFileChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
@@ -602,16 +633,19 @@ export default function App() {
     }
 
     void playGroups(activeGroups, "4n", playbackBpm);
-    const nextTick = stepTicks[currentStepIndex + 1] ?? score.totalTicks;
+    const playbackClockTick = scorePlaybackPositionTickOverride ?? activePlaybackTick;
+    const nextTick = scorePlaybackSteps[currentStepIndex + 1]?.timelineTick ?? scorePlaybackTimelineTicks;
     const durationTicks =
-      nextTick > activeTick ? nextTick - activeTick : Math.max(1, ...activeGroups.map((group) => group.durationTicks));
+      nextTick > playbackClockTick
+        ? nextTick - playbackClockTick
+        : Math.max(1, ...activeGroups.map((group) => group.durationTicks));
     const durationMs = playbackDelayMs(durationTicks, playbackBpm);
     const timer = window.setTimeout(advanceStep, durationMs);
 
     return () => window.clearTimeout(timer);
   }, [
     activeGroups,
-    activeTick,
+    activePlaybackTick,
     advanceLoopSelection,
     advanceStep,
     currentStepIndex,
@@ -625,7 +659,9 @@ export default function App() {
     referenceGroups,
     score,
     selection.loopIndex,
-    stepTicks,
+    scorePlaybackSteps,
+    scorePlaybackTimelineTicks,
+    scorePlaybackPositionTickOverride,
     waitingGroups.length,
   ]);
 
@@ -652,6 +688,8 @@ export default function App() {
     }
 
     cancelScheduledPlayback();
+    scorePlaybackStartSessionRef.current += 1;
+    setIsScorePlaybackStarting(false);
     setIsPlaying(false);
     setScoreZoomPanelOpen(false);
     setTempoPanelOpen(false);
@@ -667,9 +705,8 @@ export default function App() {
       return;
     }
 
-    if (isPlaying) {
-      cancelScheduledPlayback();
-      setIsPlaying(false);
+    if (isPlaying || isScorePlaybackStarting) {
+      stopScorePlayback();
       return;
     }
 
@@ -677,14 +714,25 @@ export default function App() {
       void requestAccess();
     }
 
-    if (currentStepIndex >= stepTicks.length) {
-      setCurrentStepIndex(0);
-    } else if (!scorePlaybackSeeked && selectedStartGroup) {
-      setCurrentStepIndex(stepTicks.findIndex((tick) => tick === selectedStartGroup.absoluteTick));
-    }
-
-    setScorePlaybackSeeked(false);
-    setIsPlaying(true);
+    const nextIndex = currentStepIndex >= scorePlaybackSteps.length
+      ? 0
+      : !scorePlaybackSeeked && selectedStartGroup
+        ? Math.max(0, scorePlaybackSteps.findIndex((step) =>
+          step.groups.some((group) => group.id === selectedStartGroup.id)))
+        : currentStepIndex;
+    const session = scorePlaybackStartSessionRef.current + 1;
+    scorePlaybackStartSessionRef.current = session;
+    cancelScheduledPlayback();
+    setIsScorePlaybackStarting(true);
+    void preparePianoPlayback().then((ready) => {
+      if (scorePlaybackStartSessionRef.current !== session) return;
+      setIsScorePlaybackStarting(false);
+      if (!ready) return;
+      setCurrentStepIndex(nextIndex);
+      if (!scorePlaybackSeeked) setScorePlaybackPositionTickOverride(null);
+      setScorePlaybackSeeked(false);
+      setIsPlaying(true);
+    });
   }
 
   function toggleMidiPanel() {
@@ -868,7 +916,7 @@ export default function App() {
           />
 
           <PracticeControls
-            isPlaying={isPlaying}
+            isPlaying={isPlaying || isScorePlaybackStarting}
             followLeft={followLeft}
             followRight={followRight}
             onPrevious={() => moveSelection(-1)}
@@ -902,11 +950,11 @@ export default function App() {
           allowBoxSelect={viewportProfile.allowBoxSelect}
           selectedIds={selectedIds}
           selection={selection}
-          scorePlaybackActive={isPlaying}
+          scorePlaybackActive={isPlaying || isScorePlaybackStarting}
           scorePlaybackGroups={scoreActiveGroups}
           scorePlaybackPositionMs={scorePlaybackPositionMs}
           scorePlaybackDurationMs={scorePlaybackDurationMs}
-          onToggleScorePlayback={togglePlay}
+          onToggleScorePlayback={stopScorePlayback}
           onSeekScorePlayback={seekScorePlayback}
           onStartScorePlaybackAt={startScorePlaybackAt}
           onScoreZoomLimitChange={handleScoreZoomLimitChange}

@@ -170,6 +170,14 @@ const threeGroupScore = {
   measureDurations: [720],
   totalTicks: 720,
 } satisfies ScoreData;
+const repeatedScore = {
+  ...score,
+  measurePlaybackOrder: [
+    { measureIndex: 0, playbackOccurrence: 0, timelineStartTick: 0, durationTicks: 480 },
+    { measureIndex: 0, playbackOccurrence: 1, timelineStartTick: 480, durationTicks: 480 },
+  ],
+  timelineTotalTicks: 960,
+} satisfies ScoreData;
 const analysis = {
   form: {
     label: "A–B–Coda",
@@ -223,6 +231,43 @@ function reference(id: string, performerName: string, durationUs: number): Refer
       coverage: { scoreNotes: 2, matchedNotes: 0, ornamentGestures: 0, uncertainNotes: 2, extraEvents: 0, scoreCoverage: 0, performanceCoverage: 0 },
     },
   };
+}
+
+function repeatedReference(): ReferenceInterpretation {
+  return {
+    ...reference("repeat", "Repeat Pianist", 2_000_000),
+    timeMap: [
+      {
+        scorePosition: { ...range.start, playbackOccurrence: 0 },
+        timeUs: 0,
+        confidence: 1,
+      },
+      {
+        scorePosition: { ...range.start, playbackOccurrence: 1 },
+        timeUs: 1_000_000,
+        confidence: 1,
+      },
+      {
+        scorePosition: {
+          measureIndex: 0,
+          offsetQuarter: { numerator: 1, denominator: 1 },
+          playbackOccurrence: 1,
+        },
+        timeUs: 2_000_000,
+        confidence: 1,
+      },
+    ],
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
 }
 
 function workspaceProps() {
@@ -526,6 +571,34 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
+  it("预渲染音频仍在启动时切换开关会作废旧任务并启动内置音源", async () => {
+    const pendingPlay = deferred<void>();
+    vi.mocked(HTMLMediaElement.prototype.play).mockImplementationOnce(function (this: HTMLMediaElement) {
+      playingMedia.add(this);
+      return pendingPlay.promise;
+    });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    await act(async () => (container.querySelector('button[aria-label="播放标准化演绎"]') as HTMLButtonElement).click());
+    expect(container.querySelector('button[aria-label="暂停标准化演绎"]')).not.toBeNull();
+    await act(async () => (container.querySelector('button[aria-label="Pre-rendered audio"]') as HTMLButtonElement).click());
+    await vi.waitFor(() => expect(audioMocks.playPerformanceNotes).toHaveBeenCalledTimes(1));
+    pendingPlay.resolve();
+    await act(async () => pendingPlay.promise);
+
+    expect(container.querySelector(".performance-workspace")?.getAttribute("data-standardized-audio-source"))
+      .toBe("sampler");
+    expect((container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement).paused)
+      .toBe(true);
+    expect(container.querySelector('button[aria-label="暂停标准化演绎"]')).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
   it("toggles the local dynamics scale and restores the saved preference", async () => {
     referenceFixtures.forEach((fixture) => {
       fixture.generation.status = "automatically-validated";
@@ -592,15 +665,17 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
-  it("机械原谱激活后底部时间轴使用练习播放位置并可 seek", async () => {
+  it("机械原谱点击进度条后从新位置自动播放", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     const onSeekScorePlayback = vi.fn();
+    const onStartScorePlaybackAt = vi.fn();
     await act(async () => root.render(createElement(PerformanceWorkspace, {
       ...workspaceProps(),
       scorePlaybackPositionMs: 2_500,
       scorePlaybackDurationMs: 10_000,
       onSeekScorePlayback,
+      onStartScorePlaybackAt,
     })));
     await vi.waitFor(() => {
       expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-count")).toBe("2");
@@ -612,11 +687,15 @@ describe("PerformanceWorkspace", () => {
     expect(Number(progress.max)).toBe(10_000);
     expect(container.querySelector(".performance-playback-progress .playback-progress-time")?.textContent).toBe("0:03");
 
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(progress, "6000");
-      progress.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    vi.spyOn(progress, "getBoundingClientRect").mockReturnValue({ left: 100, width: 1_000 } as DOMRect);
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerdown", {
+      pointerId: 1,
+      clientX: 700,
+      bubbles: true,
+    })));
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true })));
     expect(onSeekScorePlayback).toHaveBeenCalledWith(6_000);
+    expect(onStartScorePlaybackAt).toHaveBeenCalledWith(6_000);
     await act(async () => root.unmount());
   });
 
@@ -650,13 +729,15 @@ describe("PerformanceWorkspace", () => {
     expect(Number(progress.value)).toBe(1_000);
     expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
     await act(async () => playButton.click());
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(progress, "750");
-      progress.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    vi.spyOn(progress, "getBoundingClientRect").mockReturnValue({ left: 100, width: 1_000 } as DOMRect);
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerdown", {
+      pointerId: 1,
+      clientX: 850,
+      bubbles: true,
+    })));
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true })));
     expect(container.querySelector(".performance-playback-progress .playback-progress-time")?.textContent).toBe("0:01");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-active-groups")).toBe("group-2");
-    await act(async () => playButton.click());
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
     expect(standardizedAudio.currentTime).toBeCloseTo(0.75, 3);
     expect(standardizedAudio.src).toContain("/__rendered_performance__/one-rendered.m4a");
@@ -727,6 +808,72 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
+  it("原始录音仍在启动时切换模式会取消旧任务", async () => {
+    const pendingPlay = deferred<void>();
+    vi.mocked(HTMLMediaElement.prototype.play).mockImplementationOnce(function (this: HTMLMediaElement) {
+      playingMedia.add(this);
+      return pendingPlay.promise;
+    });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onStartScorePlaybackAt = vi.fn();
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      onStartScorePlaybackAt,
+    })));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    await act(async () => (container.querySelector('button[aria-label="选择原始录音"]') as HTMLButtonElement).click());
+    await act(async () => (container.querySelector('button[aria-label="播放原始录音"]') as HTMLButtonElement).click());
+    expect(container.querySelector('button[aria-label="暂停原始录音"]')).not.toBeNull();
+    await act(async () => (container.querySelector('button[aria-label="选择机械原谱"]') as HTMLButtonElement).click());
+    pendingPlay.resolve();
+    await act(async () => pendingPlay.promise);
+
+    expect(onStartScorePlaybackAt).toHaveBeenCalledWith(0);
+    expect((container.querySelector('audio[data-playback-source="original"]') as HTMLAudioElement).paused).toBe(true);
+    expect(container.querySelector('button[aria-label="选择机械原谱"]')?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => root.unmount());
+  });
+
+  it("在第二遍反复中切换机械原谱会保留展开时间轴位置", async () => {
+    referenceFixtures = [repeatedReference()];
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onSeekScorePlayback = vi.fn();
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      score: repeatedScore,
+      scorePlaybackDurationMs: 2_000,
+      onSeekScorePlayback,
+    })));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    const standardizedProgress = container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(standardizedProgress, "1250");
+      standardizedProgress.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => (container.querySelector('button[aria-label="选择机械原谱"]') as HTMLButtonElement).click());
+    expect(onSeekScorePlayback).toHaveBeenLastCalledWith(1_250);
+
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      score: repeatedScore,
+      scorePlaybackPositionMs: 1_250,
+      scorePlaybackDurationMs: 2_000,
+      onSeekScorePlayback,
+    })));
+    await act(async () => (container.querySelector('button[aria-label="选择标准化演绎"]') as HTMLButtonElement).click());
+    expect(Number((container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement).value))
+      .toBeCloseTo(1_250, 0);
+    await act(async () => root.unmount());
+  });
+
   it("机械原谱拖动结束后从新位置恢复而不是回到拖动前", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -779,6 +926,93 @@ describe("PerformanceWorkspace", () => {
     expect(container.querySelector('button[aria-label="选择原始录音"]')?.classList.contains("active")).toBe(true);
     await act(async () => stopAction.click());
     expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled();
+    await act(async () => root.unmount());
+  });
+
+  it("原始录音在旋转布局点击进度条后跳转并自动播放", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement("main", {
+      className: "app-shell",
+      "data-layout-mode": "rotated-long-edge",
+    }, createElement(PerformanceWorkspace, workspaceProps()))));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-count")).toBe("2");
+    });
+    await act(async () => (container.querySelector('button[aria-label="选择原始录音"]') as HTMLButtonElement).click());
+    const progress = container.querySelector('input[aria-label="原始录音播放进度"]') as HTMLInputElement;
+    const audio = container.querySelector('audio[data-playback-source="original"]') as HTMLAudioElement;
+
+    const appShell = container.querySelector(".app-shell") as HTMLElement;
+    Object.defineProperties(progress, {
+      offsetLeft: { configurable: true, value: 100 },
+      offsetWidth: { configurable: true, value: 1_000 },
+      offsetParent: { configurable: true, value: appShell },
+    });
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      transform: "matrix(0, 1, -1, 0, 390, 0)",
+    } as CSSStyleDeclaration);
+    vi.stubGlobal("DOMMatrixReadOnly", class {
+      inverse() { return this; }
+    });
+    vi.stubGlobal("DOMPoint", class {
+      constructor(public x: number, public y: number) {}
+      matrixTransform() { return { x: this.y, y: this.x }; }
+    });
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerdown", {
+      pointerId: 1,
+      clientX: 14,
+      clientY: 700,
+      bubbles: true,
+    })));
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true })));
+
+    await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+    expect(audio.currentTime).toBeCloseTo(0.6, 3);
+    expect(container.querySelector('button[aria-label="暂停原始录音"]')).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("原始录音播放中拖动进度条保持播放并忽略旧进度事件", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-count")).toBe("2");
+    });
+    await act(async () => (container.querySelector('button[aria-label="选择原始录音"]') as HTMLButtonElement).click());
+    await act(async () => (container.querySelector('button[aria-label="播放原始录音"]') as HTMLButtonElement).click());
+    await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+
+    const progress = container.querySelector('input[aria-label="原始录音播放进度"]') as HTMLInputElement;
+    const audio = container.querySelector('audio[data-playback-source="original"]') as HTMLAudioElement;
+    vi.spyOn(progress, "getBoundingClientRect").mockReturnValue({ left: 100, width: 1_000 } as DOMRect);
+
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerdown", {
+      pointerId: 1,
+      clientX: 300,
+      bubbles: true,
+    })));
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointermove", {
+      pointerId: 1,
+      clientX: 900,
+      bubbles: true,
+    })));
+
+    expect(Number(progress.value)).toBe(800);
+    expect(audio.currentTime).toBeCloseTo(0.8, 3);
+    expect(playingMedia.has(audio)).toBe(true);
+    expect(container.querySelector('button[aria-label="暂停原始录音"]')).not.toBeNull();
+
+    audio.currentTime = 0.25;
+    await act(async () => audio.dispatchEvent(new Event("timeupdate")));
+    expect(Number(progress.value)).toBe(800);
+
+    await act(async () => progress.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true })));
+    await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
+    expect(audio.currentTime).toBeCloseTo(0.8, 3);
+    expect(playingMedia.has(audio)).toBe(true);
+    expect(container.querySelector('button[aria-label="暂停原始录音"]')).not.toBeNull();
     await act(async () => root.unmount());
   });
 

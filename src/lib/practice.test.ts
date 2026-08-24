@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Hand, NoteGroup, ParsedNote, ScoreData } from "../types";
 import {
   buildLoopSteps,
+  buildScorePlaybackSteps,
   getSelectedIds,
   selectBoxGroups,
   selectGroup,
@@ -101,6 +102,31 @@ describe("practice selection", () => {
     expect(steps.map((step) => step.groups.map((group) => group.id))).toEqual([
       ["r0", "l0"],
       ["r1", "l1"],
+    ]);
+  });
+
+  it("unfolds repeated measures into occurrence-aware playback steps", () => {
+    const repeatedScore: ScoreData = {
+      ...score,
+      measurePlaybackOrder: [
+        { measureIndex: 0, playbackOccurrence: 0, timelineStartTick: 0, durationTicks: 1920 },
+        { measureIndex: 0, playbackOccurrence: 1, timelineStartTick: 1920, durationTicks: 1920 },
+      ],
+      timelineTotalTicks: 3840,
+    };
+
+    expect(buildScorePlaybackSteps(repeatedScore).map((step) => ({
+      timelineTick: step.timelineTick,
+      writtenTick: step.writtenTick,
+      playbackOccurrence: step.playbackOccurrence,
+      groups: step.groups.map((group) => group.id),
+    }))).toEqual([
+      { timelineTick: 0, writtenTick: 0, playbackOccurrence: 0, groups: ["r0", "l0"] },
+      { timelineTick: 480, writtenTick: 480, playbackOccurrence: 0, groups: ["r1", "l1"] },
+      { timelineTick: 960, writtenTick: 960, playbackOccurrence: 0, groups: ["r2"] },
+      { timelineTick: 1920, writtenTick: 0, playbackOccurrence: 1, groups: ["r0", "l0"] },
+      { timelineTick: 2400, writtenTick: 480, playbackOccurrence: 1, groups: ["r1", "l1"] },
+      { timelineTick: 2880, writtenTick: 960, playbackOccurrence: 1, groups: ["r2"] },
     ]);
   });
 
