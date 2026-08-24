@@ -4,6 +4,7 @@ import type { AppMode } from "../analysis/types";
 import { MAX_SCORE_ZOOM, MIN_SCORE_ZOOM, SCORE_ZOOM_STEP } from "../lib/scoreZoom";
 import type { MidiState } from "../types";
 import type { MusicXmlLibraryItem } from "virtual:musicxml-library";
+import ControlHint from "./ControlHint";
 import ModeSwitch from "./ModeSwitch";
 
 interface TopBarProps {
@@ -67,7 +68,6 @@ function GitHubLink() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="打开 GitHub 仓库"
-      title="GitHub"
     >
       <GitHubIcon />
     </a>
@@ -78,17 +78,22 @@ function ExternalActions({ onOpenAskAi }: { onOpenAskAi: () => void }) {
   return (
     <div className="topbar-external-actions">
       <GitHubLink />
-      <button
-        type="button"
-        className="flat-button ask-ai-button"
-        onClick={onOpenAskAi}
-        aria-label="Ask AI"
-        aria-haspopup="dialog"
-        title="Ask AI"
+      <ControlHint
+        title="询问 AI"
+        description="打开根据当前谱面生成的提示词，可复制到你的 AI 助手中。"
+        placement="bottom"
       >
-        <Bot size={20} aria-hidden="true" />
-        <span className="topbar-button-label">Ask AI</span>
-      </button>
+        <button
+          type="button"
+          className="flat-button ask-ai-button"
+          onClick={onOpenAskAi}
+          aria-label="Ask AI"
+          aria-haspopup="dialog"
+        >
+          <Bot size={20} aria-hidden="true" />
+          <span className="topbar-button-label">Ask AI</span>
+        </button>
+      </ControlHint>
     </div>
   );
 }
@@ -157,20 +162,27 @@ export default function TopBar({
         {mode !== "performance" ? <ExternalActions onOpenAskAi={onOpenAskAi} /> : null}
 
         <div className="score-zoom-control" ref={scoreZoomControlRef}>
-          <button
-            type="button"
-            className={`flat-button score-zoom-button ${scoreZoomPanelOpen ? "active" : ""}`}
-            onClick={onToggleScoreZoomPanel}
-            aria-label={`谱面缩放 ${scoreZoom}%`}
-            aria-haspopup="true"
-            aria-controls="score-zoom-panel"
-            aria-expanded={scoreZoomPanelOpen}
+          <ControlHint
             title="谱面缩放"
+            description="调整乐谱显示大小，不会改变播放速度。"
+            status={`${scoreZoom}%`}
+            placement="bottom-end"
+            suppressed={scoreZoomPanelOpen}
           >
-            <ZoomIn size={20} aria-hidden="true" />
-            <span className="score-zoom-button-value">{scoreZoom}%</span>
-            <ChevronDown size={16} className="score-zoom-button-chevron" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              className={`flat-button score-zoom-button ${scoreZoomPanelOpen ? "active" : ""}`}
+              onClick={onToggleScoreZoomPanel}
+              aria-label={`谱面缩放 ${scoreZoom}%`}
+              aria-haspopup="true"
+              aria-controls="score-zoom-panel"
+              aria-expanded={scoreZoomPanelOpen}
+            >
+              <ZoomIn size={20} aria-hidden="true" />
+              <span className="score-zoom-button-value">{scoreZoom}%</span>
+              <ChevronDown size={16} className="score-zoom-button-chevron" aria-hidden="true" />
+            </button>
+          </ControlHint>
 
           {scoreZoomPanelOpen ? (
             <div id="score-zoom-panel" className="score-zoom-panel" role="group" aria-label="谱面缩放">
@@ -193,22 +205,29 @@ export default function TopBar({
         </div>
 
         {mode !== "performance" ? <div className="tempo-control" ref={tempoControlRef}>
-          <button
-            type="button"
-            className={`flat-button tempo-button ${tempoPanelOpen ? "active" : ""}`}
-            onClick={onToggleTempoPanel}
-            aria-label={`播放速度 ${playbackBpm} BPM`}
-            aria-haspopup="listbox"
-            aria-expanded={tempoPanelOpen}
+          <ControlHint
             title="播放速度"
+            description="设置练习模式和机械原谱的播放速度。"
+            status={`${playbackBpm} BPM`}
+            placement="bottom-end"
+            suppressed={tempoPanelOpen}
           >
-            <Gauge size={20} aria-hidden="true" />
-            <span className="tempo-button-reading">
-              <span className="tempo-button-value">{playbackBpm}</span>
-              <span className="tempo-button-unit">BPM</span>
-            </span>
-            <ChevronDown size={16} className="tempo-button-chevron" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              className={`flat-button tempo-button ${tempoPanelOpen ? "active" : ""}`}
+              onClick={onToggleTempoPanel}
+              aria-label={`播放速度 ${playbackBpm} BPM`}
+              aria-haspopup="listbox"
+              aria-expanded={tempoPanelOpen}
+            >
+              <Gauge size={20} aria-hidden="true" />
+              <span className="tempo-button-reading">
+                <span className="tempo-button-value">{playbackBpm}</span>
+                <span className="tempo-button-unit">BPM</span>
+              </span>
+              <ChevronDown size={16} className="tempo-button-chevron" aria-hidden="true" />
+            </button>
+          </ControlHint>
 
           {tempoPanelOpen ? (
             <div className="tempo-panel" role="listbox" aria-label="播放速度">
@@ -234,16 +253,25 @@ export default function TopBar({
         </div> : null}
 
         {mode === "practice" ? <div className="midi-control" ref={midiControlRef}>
-          <button
-            type="button"
-            className="flat-button midi-button"
-            onClick={onToggleMidiPanel}
-            aria-label={selectedInputName ? `MIDI ${selectedInputName}` : "MIDI"}
+          <ControlHint
+            title="MIDI 输入"
+            description="选择 MIDI 键盘，用于实时输入和音符跟踪。"
+            status={selectedInputName ?? (midi.status === "unsupported" ? "不可用" : "未连接")}
+            statusTone={selectedInputName ? "active" : "muted"}
+            placement="bottom-end"
+            suppressed={midiPanelOpen}
           >
-            <Keyboard size={20} aria-hidden="true" />
-            <span className="topbar-button-label">MIDI</span>
-            <span className={`status-dot ${midiDotClass}`} aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              className="flat-button midi-button"
+              onClick={onToggleMidiPanel}
+              aria-label={selectedInputName ? `MIDI ${selectedInputName}` : "MIDI"}
+            >
+              <Keyboard size={20} aria-hidden="true" />
+              <span className="topbar-button-label">MIDI</span>
+              <span className={`status-dot ${midiDotClass}`} aria-hidden="true" />
+            </button>
+          </ControlHint>
 
           {midiPanelOpen ? (
             <div className="midi-panel">
@@ -270,15 +298,22 @@ export default function TopBar({
         </div> : null}
 
         <div className="library-control" ref={libraryControlRef}>
-          <button
-            type="button"
-            className="flat-button library-button"
-            onClick={onToggleLibraryPanel}
-            aria-label="曲库"
+          <ControlHint
+            title="曲库"
+            description="选择内置曲目，并使用已准备好的分析和参考演绎。"
+            placement="bottom-end"
+            suppressed={libraryPanelOpen}
           >
-            <Music size={20} aria-hidden="true" />
-            <span className="topbar-button-label">曲库</span>
-          </button>
+            <button
+              type="button"
+              className="flat-button library-button"
+              onClick={onToggleLibraryPanel}
+              aria-label="曲库"
+            >
+              <Music size={20} aria-hidden="true" />
+              <span className="topbar-button-label">曲库</span>
+            </button>
+          </ControlHint>
 
           {libraryPanelOpen ? (
             <div className="library-panel">
@@ -302,15 +337,22 @@ export default function TopBar({
           ) : null}
         </div>
 
-        <button
-          type="button"
-          className="flat-button import-button"
-          onClick={onImportScore}
-          aria-label="Import score"
+        <ControlHint
+          title="导入谱子"
+          description="从本机打开 MusicXML 或 MXL 乐谱。"
+          placement="bottom-end"
+          dismissOnActivate
         >
-          <Upload size={20} aria-hidden="true" />
-          <span className="topbar-button-label">导入谱子</span>
-        </button>
+          <button
+            type="button"
+            className="flat-button import-button"
+            onClick={onImportScore}
+            aria-label="Import score"
+          >
+            <Upload size={20} aria-hidden="true" />
+            <span className="topbar-button-label">导入谱子</span>
+          </button>
+        </ControlHint>
       </div>
     </header>
   );

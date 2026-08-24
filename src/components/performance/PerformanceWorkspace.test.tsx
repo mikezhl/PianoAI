@@ -424,17 +424,31 @@ describe("PerformanceWorkspace", () => {
     ]);
     const playbackActions = container.querySelector(".performance-playback-actions")!;
     expect(Array.from(playbackActions.children).map((element) => element.className)).toEqual([
-      "performance-playback-source-switch",
+      "performance-playback-source-switch control-hint-trigger",
       "practice-controls performance-practice-controls",
       "performance-playback-secondary",
     ]);
+    expect(playbackActions.querySelector(".performance-playback-source-switch .control-hint-title")?.textContent)
+      .toBe("播放来源");
+    expect(Array.from(playbackActions.querySelectorAll(".performance-playback-source-switch .control-hint-list-row strong"))
+      .map((name) => name.textContent)).toEqual(["机械原谱", "标准化演绎", "原始录音"]);
+    const standardizedHint = playbackActions.querySelectorAll(".performance-playback-source-switch .control-hint-list-row")[1];
+    expect(standardizedHint?.textContent).toContain("以原谱音高与结构为基准");
+    expect(standardizedHint?.textContent).toContain("整体速度与时间布局");
+    expect(standardizedHint?.textContent).toContain("通过质量门槛");
+    expect(standardizedHint?.textContent).toContain("统一钢琴音色");
+    expect(standardizedHint?.textContent).toContain("直接比较演绎差异");
     const secondaryControls = playbackActions.querySelector(".performance-playback-secondary")!;
     expect(Array.from(secondaryControls.children).map((element) => element.className)).toEqual([
-      "performance-playback-option-toggle performance-rendered-audio-toggle active",
-      "performance-playback-option-toggle performance-dynamics-scale-toggle active",
+      "performance-playback-option-toggle performance-rendered-audio-toggle active control-hint-trigger",
+      "performance-playback-option-toggle performance-dynamics-scale-toggle active control-hint-trigger",
     ]);
     const renderedAudioToggle = secondaryControls.querySelector('button[aria-label="Pre-rendered audio"]')!;
     expect(renderedAudioToggle.getAttribute("aria-pressed")).toBe("true");
+    expect(renderedAudioToggle.querySelector(".control-hint-title")?.textContent).toBe("预渲染音频");
+    expect(renderedAudioToggle.querySelector(".control-hint-description")?.textContent)
+      .toContain("预先生成的音频");
+    expect(renderedAudioToggle.querySelector(".control-hint-status")?.textContent).toBe("开启");
     expect(container.querySelector(".performance-workspace")?.getAttribute("data-standardized-audio-source"))
       .toBe("rendered");
     const dynamicsScaleToggle = secondaryControls.querySelector('button[aria-label="Local dynamics scale"]')!;
@@ -522,7 +536,10 @@ describe("PerformanceWorkspace", () => {
 
     const renderedAudioToggle = container.querySelector('button[aria-label="Pre-rendered audio"]') as HTMLButtonElement;
     expect(renderedAudioToggle.disabled).toBe(true);
-    expect(renderedAudioToggle.title).toBe("Pre-rendered audio is unavailable");
+    expect(renderedAudioToggle.title).toBe("");
+    expect(renderedAudioToggle.querySelector(".control-hint-status")?.textContent).toBe("不可用");
+    expect(renderedAudioToggle.querySelector(".control-hint-description")?.textContent)
+      .toBe("当前演绎没有可用的预渲染音频。");
     expect(renderedAudioToggle.classList.contains("active")).toBe(true);
     expect((container.querySelector('button[aria-label="Local dynamics scale"]') as HTMLButtonElement).disabled)
       .toBe(true);

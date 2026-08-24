@@ -40,6 +40,7 @@ import type { ResolvedReferenceCatalogEntry } from "../../performance/referenceC
 import type { Hand, NoteGroup, ScoreData, SelectionState } from "../../types";
 import PracticeControls from "../PracticeControls";
 import ScoreViewer from "../ScoreViewer";
+import ControlHint from "../ControlHint";
 import PerformanceMenu, { type PerformanceMenuOption } from "./PerformanceMenu";
 import type { PerformanceScoreOverlayConfig } from "./PerformanceScoreOverlay";
 
@@ -534,13 +535,6 @@ export default function PerformanceWorkspace({
     return playbackTickBounds.startTick
       + ratio * (playbackTickBounds.endTick - playbackTickBounds.startTick);
   }, [playbackTickBounds, scorePlaybackDurationMs]);
-  const standardizedPlaybackDescription = selectedReference?.generation.status === "automatically-validated"
-    ? selectedReference.renderedAudio
-      ? "离线预渲染的标准化演绎"
-      : "标准化演绎音频尚未生成"
-    : selectedReference?.renderedAudio
-      ? "离线预渲染的标准化演绎候选"
-      : "标准化演绎音频尚未生成";
   const renderedStandardizedPlaybackAvailable = Boolean(
     selectedReference?.renderedAudio?.url
     && playbackTimeline.durationMs > 0,
@@ -1224,41 +1218,53 @@ export default function PerformanceWorkspace({
 
         <footer className="performance-playback-dock" aria-label="演绎播放控制">
           <div className="performance-playback-actions">
-            <div className="performance-playback-source-switch" role="group" aria-label="播放模式">
-              <button
-                type="button"
-                className={`performance-playback-mode-button ${playbackMode === "score" ? "active" : ""}`.trim()}
-                onClick={() => selectPlaybackMode("score")}
-                disabled={!score}
-                aria-label="选择机械原谱"
-                aria-pressed={playbackMode === "score"}
-                title="机械原谱"
-              >
-                机械原谱
-              </button>
-              <button
-                type="button"
-                className={`performance-playback-mode-button ${playbackMode === "standardized" ? "active" : ""}`.trim()}
-                onClick={() => selectPlaybackMode("standardized")}
-                disabled={!standardizedPlaybackAvailable}
-                aria-label="选择标准化演绎"
-                aria-pressed={playbackMode === "standardized"}
-                title={standardizedPlaybackDescription}
-              >
-                标准化演绎
-              </button>
-              <button
-                type="button"
-                className={`performance-playback-mode-button ${playbackMode === "original" ? "active" : ""}`.trim()}
-                onClick={() => selectPlaybackMode("original")}
-                disabled={!originalPlaybackWindow}
-                aria-label="选择原始录音"
-                aria-pressed={playbackMode === "original"}
-                title="当前演奏者的原始录音"
-              >
-                原始录音
-              </button>
-            </div>
+            <ControlHint
+              title="播放来源"
+              description={(
+                <span className="control-hint-list">
+                  <span className="control-hint-list-row"><strong>机械原谱</strong>：按乐谱和固定速度播放。</span>
+                  <span className="control-hint-list-row"><strong>标准化演绎</strong>：以原谱音高与结构为基准，先重现所选演奏者的整体速度与时间布局；通过质量门槛的音符时值、力度、踏板与装饰音也会被保留。随后用统一钢琴音色播放，尽量减少录音设备、空间和原始音色的影响，便于直接比较演绎差异。</span>
+                  <span className="control-hint-list-row"><strong>原始录音</strong>：播放演奏者的真实录音。</span>
+                </span>
+              )}
+              status={`当前：${transportLabel}`}
+              statusTone="active"
+              placement="top"
+              dismissOnActivate
+            >
+              <div className="performance-playback-source-switch" role="group" aria-label="播放模式">
+                <button
+                  type="button"
+                  className={`performance-playback-mode-button ${playbackMode === "score" ? "active" : ""}`.trim()}
+                  onClick={() => selectPlaybackMode("score")}
+                  disabled={!score}
+                  aria-label="选择机械原谱"
+                  aria-pressed={playbackMode === "score"}
+                >
+                  机械原谱
+                </button>
+                <button
+                  type="button"
+                  className={`performance-playback-mode-button ${playbackMode === "standardized" ? "active" : ""}`.trim()}
+                  onClick={() => selectPlaybackMode("standardized")}
+                  disabled={!standardizedPlaybackAvailable}
+                  aria-label="选择标准化演绎"
+                  aria-pressed={playbackMode === "standardized"}
+                >
+                  标准化演绎
+                </button>
+                <button
+                  type="button"
+                  className={`performance-playback-mode-button ${playbackMode === "original" ? "active" : ""}`.trim()}
+                  onClick={() => selectPlaybackMode("original")}
+                  disabled={!originalPlaybackWindow}
+                  aria-label="选择原始录音"
+                  aria-pressed={playbackMode === "original"}
+                >
+                  原始录音
+                </button>
+              </div>
+            </ControlHint>
             <PracticeControls
               className="performance-practice-controls"
               ariaLabel="演绎播放"
@@ -1274,31 +1280,47 @@ export default function PerformanceWorkspace({
             />
             <div className="performance-playback-secondary">
               {playbackMode === "standardized" ? (
+                <ControlHint
+                  title="预渲染音频"
+                  description={selectedReference
+                    ? "使用预先生成的音频，获得更流畅、稳定的音色。关闭后，同一份标准化演绎将改用内置钢琴实时播放。"
+                    : "当前演绎没有可用的预渲染音频。"}
+                  status={selectedReference ? useRenderedStandardizedAudio ? "开启" : "关闭" : "不可用"}
+                  statusTone={selectedReference && useRenderedStandardizedAudio ? "active" : selectedReference ? "neutral" : "muted"}
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    className={`performance-playback-option-toggle performance-rendered-audio-toggle ${useRenderedStandardizedAudio ? "active" : ""}`.trim()}
+                    onClick={toggleRenderedStandardizedAudio}
+                    disabled={!selectedReference}
+                    aria-label="Pre-rendered audio"
+                    aria-pressed={useRenderedStandardizedAudio}
+                  >
+                    <AudioWaveform size={20} strokeWidth={2.25} aria-hidden="true" />
+                  </button>
+                </ControlHint>
+              ) : null}
+              <ControlHint
+                title="力度缩放"
+                description={capabilities?.dynamics
+                  ? "使用段落内缩放，更清楚地观察细微力度变化。切换为全曲缩放后，可直接比较整首曲目的力度。"
+                  : "当前演绎没有可用的力度数据。"}
+                status={capabilities?.dynamics ? dynamicsScaleMode === "local" ? "段落" : "全曲" : "不可用"}
+                statusTone={capabilities?.dynamics && dynamicsScaleMode === "local" ? "active" : capabilities?.dynamics ? "neutral" : "muted"}
+                placement="top-end"
+              >
                 <button
                   type="button"
-                  className={`performance-playback-option-toggle performance-rendered-audio-toggle ${useRenderedStandardizedAudio ? "active" : ""}`.trim()}
-                  onClick={toggleRenderedStandardizedAudio}
-                  disabled={!selectedReference}
-                  aria-label="Pre-rendered audio"
-                  aria-pressed={useRenderedStandardizedAudio}
-                  title={selectedReference
-                    ? `Pre-rendered audio: ${useRenderedStandardizedAudio ? "On" : "Off"}`
-                    : "Pre-rendered audio is unavailable"}
+                  className={`performance-playback-option-toggle performance-dynamics-scale-toggle ${dynamicsScaleMode === "local" ? "active" : ""}`.trim()}
+                  onClick={() => setDynamicsScaleMode((current) => current === "local" ? "global" : "local")}
+                  disabled={!capabilities?.dynamics}
+                  aria-label="Local dynamics scale"
+                  aria-pressed={dynamicsScaleMode === "local"}
                 >
-                  <AudioWaveform size={20} strokeWidth={2.25} aria-hidden="true" />
+                  <Focus size={20} strokeWidth={2.25} aria-hidden="true" />
                 </button>
-              ) : null}
-              <button
-                type="button"
-                className={`performance-playback-option-toggle performance-dynamics-scale-toggle ${dynamicsScaleMode === "local" ? "active" : ""}`.trim()}
-                onClick={() => setDynamicsScaleMode((current) => current === "local" ? "global" : "local")}
-                disabled={!capabilities?.dynamics}
-                aria-label="Local dynamics scale"
-                aria-pressed={dynamicsScaleMode === "local"}
-                title={capabilities?.dynamics ? `Local dynamics scale: ${dynamicsScaleMode === "local" ? "On" : "Off"}` : "Dynamics are unavailable"}
-              >
-                <Focus size={20} strokeWidth={2.25} aria-hidden="true" />
-              </button>
+              </ControlHint>
               {performanceSummary ? (
                 <output
                   className="performance-playback-context interpretation"

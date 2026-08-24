@@ -93,4 +93,32 @@ describe("TopBar", () => {
     expect(tempoReading?.querySelector(".tempo-button-unit")?.textContent).toBe("BPM");
     expect(container.querySelector(".status-dot")?.getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("provides unified explanations for compact toolbar controls", () => {
+    const container = document.createElement("div");
+    container.innerHTML = topBarMarkup();
+
+    const zoom = container.querySelector(".score-zoom-button")!;
+    const zoomHint = zoom.querySelector('[role="tooltip"]')!;
+    expect(zoom.classList.contains("control-hint-trigger")).toBe(true);
+    expect(zoom.getAttribute("aria-describedby")).toBe(zoomHint.id);
+    expect(zoomHint.querySelector(".control-hint-title")?.textContent).toBe("谱面缩放");
+    expect(zoomHint.querySelector(".control-hint-status")?.textContent).toBe("100%");
+
+    expect(container.querySelector(".midi-button .control-hint-description")?.textContent)
+      .toContain("MIDI 键盘");
+    expect(container.querySelector(".library-button .control-hint-title")?.textContent).toBe("曲库");
+    expect(container.querySelector(".import-button .control-hint-title")?.textContent).toBe("导入谱子");
+    expect(container.querySelector(".github-link .control-hint-popover")).toBeNull();
+    expect(container.querySelector(".mode-switch .control-hint-title")?.textContent).toBe("应用模式");
+    expect(container.querySelector(".mode-switch .control-hint-status")?.textContent).toBe("当前：练习");
+    expect(Array.from(container.querySelectorAll(".mode-switch .control-hint-list-row")).map((row) => row.textContent))
+      .toEqual([
+        "练习：跟随谱面练琴并使用 MIDI 输入。",
+        "分析：查看曲式、主题与和声。",
+        "演绎：对比专业演奏与不同播放来源。",
+      ]);
+    expect(Array.from(container.querySelectorAll(".mode-switch .control-hint-list-row strong")).map((name) => name.textContent))
+      .toEqual(["练习", "分析", "演绎"]);
+  });
 });
