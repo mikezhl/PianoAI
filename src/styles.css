@@ -694,7 +694,7 @@ button:focus-visible {
   background: #f3f4f6;
 }
 
-.performance-dynamics-scale-toggle {
+.performance-playback-option-toggle {
   position: relative;
   display: inline-flex;
   grid-column: auto;
@@ -720,11 +720,11 @@ button:focus-visible {
     transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.performance-dynamics-scale-toggle svg {
+.performance-playback-option-toggle svg {
   transition: transform 180ms cubic-bezier(0.2, 0.9, 0.25, 1.25);
 }
 
-.performance-dynamics-scale-toggle:hover:not(:disabled) {
+.performance-playback-option-toggle:hover:not(:disabled) {
   border-color: #2563eb;
   background: #f6f7f9;
   color: #2563eb;
@@ -732,24 +732,24 @@ button:focus-visible {
   transform: scale(1.05);
 }
 
-.performance-dynamics-scale-toggle:active:not(:disabled) {
+.performance-playback-option-toggle:active:not(:disabled) {
   box-shadow: none;
   transform: scale(0.94);
   transition-duration: 60ms;
 }
 
-.performance-dynamics-scale-toggle.active {
+.performance-playback-option-toggle.active {
   border-color: #2563eb;
   background: #edf4ff;
   color: #1d4ed8;
   box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08), 0 2px 6px rgba(37, 99, 235, 0.12);
 }
 
-.performance-dynamics-scale-toggle.active svg {
+.performance-playback-option-toggle.active svg {
   transform: scale(1.08);
 }
 
-.performance-dynamics-scale-toggle:disabled {
+.performance-playback-option-toggle:disabled {
   opacity: 0.38;
   cursor: default;
   box-shadow: none;
@@ -2898,13 +2898,13 @@ button:focus-visible {
   font-size: 12px;
 }
 
-.app-shell[data-app-mode="performance"][data-size-class="compact"] .performance-dynamics-scale-toggle {
+.app-shell[data-app-mode="performance"][data-size-class="compact"] .performance-playback-option-toggle {
   width: 42px;
   height: 42px;
   margin-left: 6px;
 }
 
-.app-shell[data-has-coarse-pointer="true"] .performance-dynamics-scale-toggle {
+.app-shell[data-has-coarse-pointer="true"] .performance-playback-option-toggle {
   width: 44px;
   height: 44px;
 }
@@ -2919,14 +2919,14 @@ button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .performance-playback-mode-button,
-  .performance-dynamics-scale-toggle,
-  .performance-dynamics-scale-toggle svg {
+  .performance-playback-option-toggle,
+  .performance-playback-option-toggle svg {
     transition: none;
   }
 
   .performance-playback-mode-button:active:not(:disabled),
-  .performance-dynamics-scale-toggle:hover:not(:disabled),
-  .performance-dynamics-scale-toggle:active:not(:disabled) {
+  .performance-playback-option-toggle:hover:not(:disabled),
+  .performance-playback-option-toggle:active:not(:disabled) {
     transform: none;
   }
 }

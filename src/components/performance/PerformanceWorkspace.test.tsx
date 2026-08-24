@@ -385,8 +385,13 @@ describe("PerformanceWorkspace", () => {
     ]);
     const secondaryControls = playbackActions.querySelector(".performance-playback-secondary")!;
     expect(Array.from(secondaryControls.children).map((element) => element.className)).toEqual([
-      "performance-dynamics-scale-toggle active",
+      "performance-playback-option-toggle performance-rendered-audio-toggle active",
+      "performance-playback-option-toggle performance-dynamics-scale-toggle active",
     ]);
+    const renderedAudioToggle = secondaryControls.querySelector('button[aria-label="Pre-rendered audio"]')!;
+    expect(renderedAudioToggle.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".performance-workspace")?.getAttribute("data-standardized-audio-source"))
+      .toBe("rendered");
     const dynamicsScaleToggle = secondaryControls.querySelector('button[aria-label="Local dynamics scale"]')!;
     expect(dynamicsScaleToggle.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-dynamics-scale-mode")).toBe("local");
@@ -416,7 +421,7 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
-  it("没有预渲染记录时明确禁用标准化演绎且不回退到浏览器合成", async () => {
+  it("没有预渲染记录时默认禁用播放，但允许切换到内置音源", async () => {
     referenceFixtures = referenceFixtures.map((fixture) => ({ ...fixture, renderedAudio: undefined }));
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -431,6 +436,93 @@ describe("PerformanceWorkspace", () => {
       .toBe(true);
     expect(container.querySelector('audio[data-playback-source="standardized"]')).toBeNull();
     expect(audioMocks.playPerformanceNotes).not.toHaveBeenCalled();
+
+    await act(async () => (container.querySelector('button[aria-label="Pre-rendered audio"]') as HTMLButtonElement).click());
+    expect((container.querySelector('button[aria-label="选择标准化演绎"]') as HTMLButtonElement).disabled)
+      .toBe(false);
+    const playButton = container.querySelector(".performance-practice-controls .practice-play-button") as HTMLButtonElement;
+    expect(playButton.disabled).toBe(false);
+    await act(async () => playButton.click());
+    expect(audioMocks.playPerformanceNotes).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
+  });
+
+  it("预渲染音频默认开启且开关只在标准化演绎中显示", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    expect(container.querySelector('button[aria-label="Pre-rendered audio"]')?.getAttribute("aria-pressed"))
+      .toBe("true");
+    await act(async () => (container.querySelector('button[aria-label="选择机械原谱"]') as HTMLButtonElement).click());
+    expect(container.querySelector('button[aria-label="Pre-rendered audio"]')).toBeNull();
+    await act(async () => (container.querySelector('button[aria-label="选择标准化演绎"]') as HTMLButtonElement).click());
+    expect(container.querySelector('button[aria-label="Pre-rendered audio"]')?.getAttribute("aria-pressed"))
+      .toBe("true");
+    await act(async () => root.unmount());
+  });
+
+  it("未选曲时预渲染音频开关使用与周围控件一致的禁用状态", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      score: null,
+      scoreIdentity: null,
+      analysis: null,
+    })));
+
+    const renderedAudioToggle = container.querySelector('button[aria-label="Pre-rendered audio"]') as HTMLButtonElement;
+    expect(renderedAudioToggle.disabled).toBe(true);
+    expect(renderedAudioToggle.title).toBe("Pre-rendered audio is unavailable");
+    expect(renderedAudioToggle.classList.contains("active")).toBe(true);
+    expect((container.querySelector('button[aria-label="Local dynamics scale"]') as HTMLButtonElement).disabled)
+      .toBe(true);
+    await act(async () => root.unmount());
+  });
+
+  it("关闭预渲染音频后使用内置音源播放标准化演绎", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    await act(async () => (container.querySelector('button[aria-label="Pre-rendered audio"]') as HTMLButtonElement).click());
+    expect(container.querySelector(".performance-workspace")?.getAttribute("data-standardized-audio-source"))
+      .toBe("sampler");
+    await act(async () => (container.querySelector('button[aria-label="播放标准化演绎"]') as HTMLButtonElement).click());
+
+    expect(audioMocks.playPerformanceNotes).toHaveBeenCalledTimes(1);
+    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]).toEqual({ startOffsetMs: 0 });
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    expect(playingMedia.has(standardizedAudio)).toBe(false);
+    await act(async () => root.unmount());
+  });
+
+  it("播放中切换预渲染开关会从当前演绎位置改用内置音源", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    await act(async () => (container.querySelector('button[aria-label="播放标准化演绎"]') as HTMLButtonElement).click());
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    standardizedAudio.currentTime = 0.25;
+    await act(async () => standardizedAudio.dispatchEvent(new Event("timeupdate")));
+    await act(async () => (container.querySelector('button[aria-label="Pre-rendered audio"]') as HTMLButtonElement).click());
+
+    await vi.waitFor(() => expect(audioMocks.playPerformanceNotes).toHaveBeenCalledTimes(1));
+    expect(audioMocks.playPerformanceNotes.mock.calls[0][1]?.startOffsetMs).toBeCloseTo(250, 0);
+    expect(playingMedia.has(standardizedAudio)).toBe(false);
+    expect(container.querySelector('button[aria-label="Pre-rendered audio"]')?.getAttribute("aria-pressed"))
+      .toBe("false");
     await act(async () => root.unmount());
   });
 

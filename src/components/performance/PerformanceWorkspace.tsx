@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Focus } from "lucide-react";
+import { AudioWaveform, Focus } from "lucide-react";
 import type { AnalysisSection, ScoreAnalysis, ScoreRange } from "../../analysis/types";
+import {
+  cancelScheduledPlayback,
+  PERFORMANCE_PLAYBACK_START_DELAY_MS,
+  playPerformanceNotes,
+} from "../../lib/audio";
 import { getSelectedGroups } from "../../lib/practice";
 import { formatPlaybackTime } from "../../lib/playbackTiming";
 import {
@@ -45,6 +50,7 @@ import type { PerformanceScoreOverlayConfig } from "./PerformanceScoreOverlay";
 type ReferenceLoadState = "idle" | "loading" | "ready" | "error";
 type OpenMenu = "reference" | null;
 type PlaybackMode = "score" | "standardized" | "original";
+type StandardizedPlaybackSource = "rendered" | "sampler";
 const EMPTY_PLAYBACK_TIMELINE = { originUs: 0, durationMs: 0 };
 const EMPTY_GROUP_IDS: string[] = [];
 const EMPTY_PRESSED_NOTES: number[] = [];
@@ -251,6 +257,9 @@ export default function PerformanceWorkspace({
   const playbackSessionRef = useRef(0);
   const originalPlaybackSessionRef = useRef(0);
   const standardizedPlaybackActiveRef = useRef(false);
+  const standardizedPlaybackSourceRef = useRef<StandardizedPlaybackSource | null>(null);
+  const playbackStartedAtRef = useRef<number | null>(null);
+  const playbackStartPositionRef = useRef(0);
   const playbackPositionRef = useRef(0);
   const playbackDurationRef = useRef(0);
   const playbackLastUiUpdateRef = useRef(0);
@@ -273,6 +282,7 @@ export default function PerformanceWorkspace({
   const [isOriginalPlaying, setIsOriginalPlaying] = useState(false);
   const [playbackPositionMs, setPlaybackPositionMs] = useState(0);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>("standardized");
+  const [useRenderedStandardizedAudio, setUseRenderedStandardizedAudio] = useState(true);
   const [dynamicsScaleMode, setDynamicsScaleMode] = useState<DynamicsScaleMode>(initialDynamicsScaleMode);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
 
@@ -528,10 +538,15 @@ export default function PerformanceWorkspace({
     : selectedReference?.renderedAudio
       ? "离线预渲染的标准化演绎候选"
       : "标准化演绎音频尚未生成";
-  const standardizedPlaybackAvailable = Boolean(
+  const renderedStandardizedPlaybackAvailable = Boolean(
     selectedReference?.renderedAudio?.url
     && playbackTimeline.durationMs > 0,
   );
+  const samplerStandardizedPlaybackAvailable = standardizedNotes.length > 0
+    && playbackTimeline.durationMs > 0;
+  const standardizedPlaybackAvailable = useRenderedStandardizedAudio
+    ? renderedStandardizedPlaybackAvailable
+    : samplerStandardizedPlaybackAvailable;
   const playbackScoreTick = useMemo(() => {
     if (!score || !selectedReference) return null;
     const currentUs = playbackTimeline.originUs + playbackPositionMs * 1000;
@@ -581,24 +596,38 @@ export default function PerformanceWorkspace({
 
   const pausePlayback = useCallback(() => {
     const wasPlaying = standardizedPlaybackActiveRef.current;
+    const source = standardizedPlaybackSourceRef.current;
     standardizedPlaybackActiveRef.current = false;
     playbackSessionRef.current += 1;
     cancelPlaybackFrame();
     const audio = standardizedAudioRef.current;
-    if (audio && wasPlaying) {
+    if (source === "rendered" && audio && wasPlaying) {
       updatePlaybackPosition(
         Math.max(0, (audio.currentTime * 1_000_000 - playbackTimeline.originUs) / 1000),
       );
+    } else if (source === "sampler" && playbackStartedAtRef.current != null) {
+      updatePlaybackPosition(
+        playbackStartPositionRef.current
+        + Math.max(0, performance.now() - playbackStartedAtRef.current),
+      );
     }
+    if (source === "sampler" && wasPlaying) cancelScheduledPlayback();
     audio?.pause();
+    standardizedPlaybackSourceRef.current = null;
+    playbackStartedAtRef.current = null;
     setIsPlaying(false);
   }, [cancelPlaybackFrame, playbackTimeline.originUs, updatePlaybackPosition]);
 
   const resetPlaybackAt = useCallback((positionMs: number) => {
+    const wasPlaying = standardizedPlaybackActiveRef.current;
+    const source = standardizedPlaybackSourceRef.current;
     standardizedPlaybackActiveRef.current = false;
     playbackSessionRef.current += 1;
     cancelPlaybackFrame();
+    if (source === "sampler" && wasPlaying) cancelScheduledPlayback();
     standardizedAudioRef.current?.pause();
+    standardizedPlaybackSourceRef.current = null;
+    playbackStartedAtRef.current = null;
     setIsPlaying(false);
     stopOriginalPlayback();
     updatePlaybackPosition(positionMs);
@@ -607,6 +636,7 @@ export default function PerformanceWorkspace({
   useEffect(() => () => {
     playbackSessionRef.current += 1;
     originalPlaybackSessionRef.current += 1;
+    cancelScheduledPlayback();
     cancelPlaybackFrame();
     cancelOriginalPlaybackFrame();
     originalAudioRef.current?.pause();
@@ -620,9 +650,16 @@ export default function PerformanceWorkspace({
     resetPlaybackAt(selectionPlaybackPositionMs);
   }, [resetPlaybackAt, selectionPlaybackPositionMs]);
 
-  const startPlaybackAt = useCallback(async (requestedPositionMs: number, stopScore = true) => {
+  const startPlaybackAt = useCallback(async (
+    requestedPositionMs: number,
+    stopScore = true,
+    renderedAudioOverride?: boolean,
+  ) => {
+    const useRenderedAudio = renderedAudioOverride ?? useRenderedStandardizedAudio;
     const audio = standardizedAudioRef.current;
-    if (!audio || !standardizedPlaybackAvailable) return;
+    if (playbackTimeline.durationMs <= 0) return;
+    if (useRenderedAudio && (!audio || !renderedStandardizedPlaybackAvailable)) return;
+    if (!useRenderedAudio && !samplerStandardizedPlaybackAvailable) return;
     setPlaybackMode("standardized");
     if (stopScore && scorePlaybackActive) onToggleScorePlayback();
     stopOriginalPlayback();
@@ -632,10 +669,56 @@ export default function PerformanceWorkspace({
     playbackSessionRef.current += 1;
     const session = playbackSessionRef.current;
     standardizedPlaybackActiveRef.current = true;
+    standardizedPlaybackSourceRef.current = useRenderedAudio ? "rendered" : "sampler";
     cancelPlaybackFrame();
     playbackLastUiUpdateRef.current = 0;
     updatePlaybackPosition(startPositionMs);
+
+    if (!useRenderedAudio) {
+      playbackStartedAtRef.current = null;
+      playbackStartPositionRef.current = startPositionMs;
+      setIsPlaying(true);
+      const remainingDurationMs = await playPerformanceNotes(standardizedNotes, {
+        startOffsetMs: startPositionMs,
+      });
+      if (playbackSessionRef.current !== session) return;
+      if (remainingDurationMs <= 0) {
+        standardizedPlaybackActiveRef.current = false;
+        standardizedPlaybackSourceRef.current = null;
+        setIsPlaying(false);
+        return;
+      }
+
+      playbackStartedAtRef.current = performance.now() + PERFORMANCE_PLAYBACK_START_DELAY_MS;
+      const advanceSampler = (now: number) => {
+        if (playbackSessionRef.current !== session || playbackStartedAtRef.current == null) return;
+        const nextPosition = playbackStartPositionRef.current
+          + Math.max(0, now - playbackStartedAtRef.current);
+        playbackPositionRef.current = Math.min(playbackTimeline.durationMs, nextPosition);
+        if (
+          now - playbackLastUiUpdateRef.current >= PLAYBACK_UI_INTERVAL_MS
+          || nextPosition >= playbackTimeline.durationMs
+        ) {
+          playbackLastUiUpdateRef.current = now;
+          setPlaybackPositionMs(playbackPositionRef.current);
+        }
+        if (nextPosition >= playbackTimeline.durationMs) {
+          standardizedPlaybackActiveRef.current = false;
+          standardizedPlaybackSourceRef.current = null;
+          playbackFrameRef.current = null;
+          playbackStartedAtRef.current = null;
+          setIsPlaying(false);
+          return;
+        }
+        playbackFrameRef.current = requestAnimationFrame(advanceSampler);
+      };
+      playbackFrameRef.current = requestAnimationFrame(advanceSampler);
+      return;
+    }
+
+    playbackStartedAtRef.current = null;
     try {
+      if (!audio) return;
       if (audio.readyState < HTMLMediaElement.HAVE_METADATA) {
         await waitForAudioMetadata(audio);
       }
@@ -659,6 +742,7 @@ export default function PerformanceWorkspace({
           audio.pause();
           updatePlaybackPosition(playbackTimeline.durationMs);
           standardizedPlaybackActiveRef.current = false;
+          standardizedPlaybackSourceRef.current = null;
           playbackFrameRef.current = null;
           setIsPlaying(false);
           return;
@@ -673,11 +757,25 @@ export default function PerformanceWorkspace({
     } catch (error) {
       if (playbackSessionRef.current === session) {
         standardizedPlaybackActiveRef.current = false;
+        standardizedPlaybackSourceRef.current = null;
         setIsPlaying(false);
         console.error("Failed to play rendered standardized performance", error);
       }
     }
-  }, [cancelPlaybackFrame, onToggleScorePlayback, playbackTimeline.durationMs, playbackTimeline.originUs, scorePlaybackActive, standardizedPlaybackAvailable, standardizedPlaybackEndUs, stopOriginalPlayback, updatePlaybackPosition]);
+  }, [
+    cancelPlaybackFrame,
+    onToggleScorePlayback,
+    playbackTimeline.durationMs,
+    playbackTimeline.originUs,
+    renderedStandardizedPlaybackAvailable,
+    samplerStandardizedPlaybackAvailable,
+    scorePlaybackActive,
+    standardizedNotes,
+    standardizedPlaybackEndUs,
+    stopOriginalPlayback,
+    updatePlaybackPosition,
+    useRenderedStandardizedAudio,
+  ]);
 
   const startOriginalPlaybackAt = useCallback(async (requestedPositionMs: number, stopScore = true) => {
     const audio = originalAudioRef.current;
@@ -744,7 +842,11 @@ export default function PerformanceWorkspace({
     if (playbackMode === "score") return scoreTickAtPosition(scorePlaybackPositionMs);
     const audio = playbackMode === "original" && isOriginalPlaying
       ? originalAudioRef.current
-      : playbackMode === "standardized" && isPlaying ? standardizedAudioRef.current : null;
+      : playbackMode === "standardized"
+        && isPlaying
+        && standardizedPlaybackSourceRef.current === "rendered"
+        ? standardizedAudioRef.current
+        : null;
     const positionMs = audio
       ? Math.max(0, (audio.currentTime * 1_000_000 - playbackTimeline.originUs) / 1000)
       : playbackPositionRef.current;
@@ -832,6 +934,22 @@ export default function PerformanceWorkspace({
     startOriginalPlaybackAt,
     startPlaybackAt,
     pauseOriginalPlayback,
+  ]);
+
+  const toggleRenderedStandardizedAudio = useCallback(() => {
+    const nextUseRenderedAudio = !useRenderedStandardizedAudio;
+    const resumePlayback = playbackMode === "standardized" && isPlaying;
+    if (resumePlayback) pausePlayback();
+    setUseRenderedStandardizedAudio(nextUseRenderedAudio);
+    if (resumePlayback) {
+      void startPlaybackAt(playbackPositionRef.current, false, nextUseRenderedAudio);
+    }
+  }, [
+    isPlaying,
+    pausePlayback,
+    playbackMode,
+    startPlaybackAt,
+    useRenderedStandardizedAudio,
   ]);
 
   const beginProgressSeek = useCallback(() => {
@@ -926,6 +1044,7 @@ export default function PerformanceWorkspace({
         data-reference-load-state={interpretationLoadState}
         data-reference-error={referenceError ?? ""}
         data-reference-alignment-status={selectedReference?.generation.status ?? ""}
+        data-standardized-audio-source={useRenderedStandardizedAudio ? "rendered" : "sampler"}
       >
         <div className="performance-score">
           <ScoreViewer
@@ -993,7 +1112,10 @@ export default function PerformanceWorkspace({
             preload="metadata"
             hidden
             onTimeUpdate={(event) => {
-              if (!standardizedPlaybackActiveRef.current) return;
+              if (
+                !standardizedPlaybackActiveRef.current
+                || standardizedPlaybackSourceRef.current !== "rendered"
+              ) return;
               const audio = event.currentTarget;
               const endSeconds = standardizedPlaybackEndUs / 1_000_000;
               if (audio.currentTime >= endSeconds) {
@@ -1006,18 +1128,23 @@ export default function PerformanceWorkspace({
               );
             }}
             onPause={() => {
+              if (standardizedPlaybackSourceRef.current !== "rendered") return;
               cancelPlaybackFrame();
               standardizedPlaybackActiveRef.current = false;
+              standardizedPlaybackSourceRef.current = null;
               setIsPlaying(false);
             }}
             onPlay={() => {
+              if (standardizedPlaybackSourceRef.current !== "rendered") return;
               standardizedPlaybackActiveRef.current = true;
               setIsPlaying(true);
             }}
             onEnded={() => {
+              if (standardizedPlaybackSourceRef.current !== "rendered") return;
               playbackSessionRef.current += 1;
               cancelPlaybackFrame();
               standardizedPlaybackActiveRef.current = false;
+              standardizedPlaybackSourceRef.current = null;
               setIsPlaying(false);
               updatePlaybackPosition(playbackTimeline.durationMs);
             }}
@@ -1075,9 +1202,24 @@ export default function PerformanceWorkspace({
               onTogglePlay={toggleSelectedPlayback}
             />
             <div className="performance-playback-secondary">
+              {playbackMode === "standardized" ? (
+                <button
+                  type="button"
+                  className={`performance-playback-option-toggle performance-rendered-audio-toggle ${useRenderedStandardizedAudio ? "active" : ""}`.trim()}
+                  onClick={toggleRenderedStandardizedAudio}
+                  disabled={!selectedReference}
+                  aria-label="Pre-rendered audio"
+                  aria-pressed={useRenderedStandardizedAudio}
+                  title={selectedReference
+                    ? `Pre-rendered audio: ${useRenderedStandardizedAudio ? "On" : "Off"}`
+                    : "Pre-rendered audio is unavailable"}
+                >
+                  <AudioWaveform size={20} strokeWidth={2.25} aria-hidden="true" />
+                </button>
+              ) : null}
               <button
                 type="button"
-                className={`performance-dynamics-scale-toggle ${dynamicsScaleMode === "local" ? "active" : ""}`.trim()}
+                className={`performance-playback-option-toggle performance-dynamics-scale-toggle ${dynamicsScaleMode === "local" ? "active" : ""}`.trim()}
                 onClick={() => setDynamicsScaleMode((current) => current === "local" ? "global" : "local")}
                 disabled={!capabilities?.dynamics}
                 aria-label="Local dynamics scale"
