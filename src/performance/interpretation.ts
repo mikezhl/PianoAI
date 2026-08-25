@@ -105,6 +105,18 @@ export function interpretationRangeTickBounds(
   );
   if (
     usesUnfoldedTimeline
+    && (range.start.playbackOccurrence != null || range.end.playbackOccurrence != null)
+  ) {
+    const timelineEnd = score.timelineTotalTicks ?? score.totalTicks;
+    return {
+      startTick: scorePositionToTimelineTick(score, range.start),
+      endTick: range.end.measureIndex >= score.measureStarts.length
+        ? timelineEnd
+        : scorePositionToTimelineTick(score, range.end),
+    };
+  }
+  if (
+    usesUnfoldedTimeline
     && written.startTick === 0
     && written.endTick === score.totalTicks
     && score.timelineTotalTicks != null
@@ -216,6 +228,7 @@ export function buildTempoProfile(
     if (isFreeTimePosition(analysis, scorePosition)) {
       samples.push({
         scorePosition,
+        timelineTick: startTick,
         metricalBeat,
         resolution: "measure",
         confidence: Math.min(start.confidence, end.confidence),
@@ -231,6 +244,7 @@ export function buildTempoProfile(
     const beatQuarterLength = metricalBeat.numerator / metricalBeat.denominator;
     samples.push({
       scorePosition,
+      timelineTick: startTick,
       quarterBpm,
       metricalBeat,
       metricalBeatBpm: quarterBpm / beatQuarterLength,

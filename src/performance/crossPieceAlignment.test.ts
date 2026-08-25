@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
-import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { parseMusicXml } from "../lib/musicXml";
+import { loadCanonicalScore } from "../../tools/performance/canonical-score";
 import { tickBoundsToScoreRange } from "../lib/scoreIdentity";
 import type { ScoreData } from "../types";
 import { TICKS_PER_QUARTER } from "../types";
@@ -10,13 +8,7 @@ import { alignMidiToScore, buildPerformanceScoreOnsets, buildScoreOnsets } from 
 import type { TranscribedPerformanceNote } from "./types";
 
 async function loadScore(fileName: string): Promise<ScoreData> {
-  const bytes = readFileSync(path.join(process.cwd(), "data", "scores", fileName));
-  const zip = await JSZip.loadAsync(bytes);
-  const container = await zip.file("META-INF/container.xml")!.async("string");
-  const rootPath = /full-path="([^"]+)"/.exec(container)?.[1];
-  if (!rootPath) throw new Error(`No rootfile in ${fileName}`);
-  const xml = await zip.file(rootPath)!.async("string");
-  return parseMusicXml(xml, fileName);
+  return loadCanonicalScore(path.join(process.cwd(), "data", "scores", fileName));
 }
 
 function syntheticPerformance(score: ScoreData, startTick: number, endTick: number): TranscribedPerformanceNote[] {

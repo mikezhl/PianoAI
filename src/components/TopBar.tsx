@@ -80,7 +80,7 @@ function ExternalActions({ onOpenAskAi }: { onOpenAskAi: () => void }) {
       <GitHubLink />
       <ControlHint
         title="询问 AI"
-        description="打开根据当前谱面生成的提示词，可复制到你的 AI 助手中。"
+        description="复制 PianoAI 数据提示词；选择曲库后会附带当前曲目，演绎模式还会附带钢琴家。"
         placement="bottom"
       >
         <button

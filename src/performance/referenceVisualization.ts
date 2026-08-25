@@ -1,4 +1,4 @@
-import { scoreNoteRefId, scorePositionToTick, timelineTickToScorePosition } from "../lib/scoreIdentity";
+import { scoreNoteRefId } from "../lib/scoreIdentity";
 import type { Hand, NoteGroup, ParsedNote, ScoreData } from "../types";
 import {
   interpolatePerformanceTime,
@@ -50,10 +50,21 @@ function mean(values: number[]): number {
 }
 
 function noteLookup(score: ScoreData): Map<string, { group: NoteGroup; note: ParsedNote }> {
-  return new Map(score.noteGroups.flatMap((group) => group.notes.map((note) => [
-    scoreNoteRefId(note.scoreRef),
-    { group, note },
-  ] as const)));
+  const lookup = new Map<string, { group: NoteGroup; note: ParsedNote }>();
+  for (const group of score.noteGroups) {
+    for (const note of group.notes) {
+      const value = { group, note };
+      lookup.set(scoreNoteRefId(note.scoreRef), value);
+      if (note.scoreRef.playbackOccurrence === 0) {
+        const writtenId = scoreNoteRefId({
+          ...note.scoreRef,
+          playbackOccurrence: undefined,
+        });
+        if (!lookup.has(writtenId)) lookup.set(writtenId, value);
+      }
+    }
+  }
+  return lookup;
 }
 
 function expressionLookupKey(expression: PerformedNoteExpression): string[] {
@@ -81,20 +92,19 @@ function durationRatio(
   return Number.isFinite(ratio) && ratio >= 0 ? Math.min(2, ratio) : undefined;
 }
 
-function writtenTickAtPerformanceTime(
+function timelineTickAtPerformanceTime(
   score: ScoreData,
   reference: ReferenceInterpretation,
   timeUs: number,
 ): number | null {
   const timelineTick = interpolateScoreTickAtPerformanceTime(score, reference.timeMap, timeUs);
-  if (timelineTick == null) return null;
-  const position = timelineTickToScorePosition(score, timelineTick);
-  return scorePositionToTick(score, position);
+  return timelineTick == null ? null : timelineTick;
 }
 
 function buildPedalVisualization(
   score: ScoreData,
   reference: ReferenceInterpretation,
+  displayEndTick: number,
 ): PerformancePedalVisualization[] {
   const anchors = reference.timeMap;
   if (anchors.length === 0) return [];
@@ -108,7 +118,7 @@ function buildPedalVisualization(
   const samples: PerformancePedalVisualization[] = [{ tick: 0, value: startValue }];
   for (const point of reference.pedals.sustain) {
     if (point.timeUs <= startUs || point.timeUs >= endUs) continue;
-    const tick = writtenTickAtPerformanceTime(score, reference, point.timeUs);
+    const tick = timelineTickAtPerformanceTime(score, reference, point.timeUs);
     if (tick == null) continue;
     const value = Math.max(0, Math.min(1, point.value));
     const previous = samples.at(-1);
@@ -119,15 +129,16 @@ function buildPedalVisualization(
     }
   }
   const lastValue = samples.at(-1)?.value ?? 0;
-  samples.push({ tick: score.totalTicks, value: lastValue });
+  samples.push({ tick: displayEndTick, value: lastValue });
   return samples;
 }
 
 export function buildReferencePerformanceVisualization(
   score: ScoreData,
   reference: ReferenceInterpretation,
+  displayScore: ScoreData = score,
 ): ReferencePerformanceVisualization {
-  const lookup = noteLookup(score);
+  const lookup = noteLookup(displayScore);
   const groupAccumulators = new Map<string, GroupAccumulator>();
 
   for (const expression of performedExpressions(reference)) {
@@ -164,7 +175,7 @@ export function buildReferencePerformanceVisualization(
 
   return {
     groups,
-    pedal: buildPedalVisualization(score, reference),
+    pedal: buildPedalVisualization(score, reference, displayScore.totalTicks),
   };
 }
 

@@ -121,5 +121,17 @@ describe("professional interpretation tempo", () => {
       start: { measureIndex: 0, offsetQuarter: { numerator: 0, denominator: 1 } },
       end: { measureIndex: 4, offsetQuarter: { numerator: 0, denominator: 1 } },
     }, interpretation)).toEqual({ startTick: 0, endTick: 2880 });
+    expect(interpretationRangeTickBounds(repeatedScore, {
+      start: {
+        measureIndex: 1,
+        offsetQuarter: { numerator: 0, denominator: 1 },
+        playbackOccurrence: 1,
+      },
+      end: {
+        measureIndex: 2,
+        offsetQuarter: { numerator: 0, denominator: 1 },
+        playbackOccurrence: 1,
+      },
+    }, interpretation)).toEqual({ startTick: 1440, endTick: 1920 });
   });
 });

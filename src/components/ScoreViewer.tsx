@@ -57,6 +57,7 @@ interface PointerSession {
   pointerId: number;
   startX: number;
   startY: number;
+  startPointerX: number;
   currentX: number;
   currentY: number;
   scrollLeft: number;
@@ -173,6 +174,18 @@ function getLayoutOffsetWithinAncestor(element: HTMLElement, ancestor: HTMLEleme
   }
 
   return { x, y };
+}
+
+function getLogicalPointerX(element: HTMLElement, clientX: number, clientY: number): number {
+  const appShell = element.closest<HTMLElement>(".app-shell");
+  if (appShell?.dataset.layoutMode === "rotated-long-edge") {
+    const transform = window.getComputedStyle(appShell).transform;
+    if (transform && transform !== "none") {
+      return new DOMPoint(clientX, clientY).matrixTransform(new DOMMatrixReadOnly(transform).inverse()).x;
+    }
+  }
+
+  return clientX;
 }
 
 function renderableSvgElements(element: Element): Element[] {
@@ -1082,6 +1095,7 @@ function ScoreViewer({
     const target = event.target as HTMLElement;
     const resizeEdge = target.closest<HTMLElement>("[data-selection-resize-edge]")?.dataset.selectionResizeEdge;
     const point = getLocalPoint(event);
+    const pointerX = getLogicalPointerX(event.currentTarget, event.clientX, event.clientY);
     const targetGroupId = getScoreGroupAtPoint(hitIndex, point.x, point.y)?.groupId ?? null;
     event.currentTarget.setPointerCapture(event.pointerId);
 
@@ -1093,6 +1107,7 @@ function ScoreViewer({
         pointerId: event.pointerId,
         startX: point.x,
         startY: point.y,
+        startPointerX: pointerX,
         currentX: point.x,
         currentY: point.y,
         scrollLeft: scrollRef.current?.scrollLeft ?? 0,
@@ -1112,6 +1127,7 @@ function ScoreViewer({
         pointerId: event.pointerId,
         startX: point.x,
         startY: point.y,
+        startPointerX: pointerX,
         currentX: point.x,
         currentY: point.y,
         scrollLeft: scrollRef.current?.scrollLeft ?? 0,
@@ -1129,6 +1145,7 @@ function ScoreViewer({
       pointerId: event.pointerId,
       startX: point.x,
       startY: point.y,
+      startPointerX: pointerX,
       currentX: point.x,
       currentY: point.y,
       scrollLeft: scrollRef.current?.scrollLeft ?? 0,
@@ -1150,7 +1167,7 @@ function ScoreViewer({
     }
 
     const point = getLocalPoint(event);
-    const dx = point.x - session.startX;
+    const dx = getLogicalPointerX(event.currentTarget, event.clientX, event.clientY) - session.startPointerX;
     const dy = point.y - session.startY;
     session.currentX = point.x;
     session.currentY = point.y;
@@ -1221,6 +1238,8 @@ function ScoreViewer({
     <section
       className={`score-panel ${showScrollProgress ? "" : "without-scroll-progress"}`}
       aria-label="乐谱"
+      data-score-measure-count={score?.measureStarts.length ?? 0}
+      data-score-total-ticks={score?.totalTicks ?? 0}
     >
       {!score ? <div className="empty-score-hint">点击右上角打开曲库或导入曲目</div> : null}
       <div

@@ -12,6 +12,7 @@ Produce reproducible professional interpretation data tied to one canonical libr
 1. Read `references/performance-data-contract.md`.
 2. Require a complete built-in score and validated static analysis. Confirm `scoreId` and `sourceHash` in `data/catalog.json`; never align against a temporary browser import.
 3. Establish one source identity. Confirm performer, work, edition/cuts, stable URL, recording boundaries, and permission to process the source. Use a lowercase stable `interpretationId`; never identify a recording by performer name alone.
+   Publish at most one reference recording per `scoreId + performerId`. Updating the same `interpretationId` is allowed; replacing it with a different recording requires the explicit collection `--replace` flag and a fresh identity chain.
 4. Add or update one plan item in `tools/performance/config/reference-sources.json` when automatic collection is appropriate. Keep `interpretationId`, `scoreId`, performer identity, local `.m4a` filename, title, and source URL explicit.
 5. Prepare and verify the local environment:
 

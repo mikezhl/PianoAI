@@ -14,6 +14,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { defineConfig, loadEnv } from "vite";
+import {
+  fallbackMusicXmlRootPath,
+  musicXmlContainerRootPath,
+} from "./tools/musicxml-container";
 
 const MUSICXML_LIBRARY_MODULE_ID = "virtual:musicxml-library";
 const RESOLVED_MUSICXML_LIBRARY_MODULE_ID = `\0${MUSICXML_LIBRARY_MODULE_ID}`;
@@ -193,11 +197,11 @@ async function canonicalScoreXmlHash(filePath: string): Promise<string> {
   const zip = await JSZip.loadAsync(readFileSync(filePath));
   const container = zip.file("META-INF/container.xml");
   const containerXml = container ? await container.async("text") : "";
-  const rootPath = /<rootfile\b[^>]*\bfull-path=["']([^"']+)["']/i.exec(containerXml)?.[1]
-    ?? Object.keys(zip.files).find((entryPath) => {
-      const lower = entryPath.toLowerCase();
-      return !zip.files[entryPath].dir && lower.endsWith(".xml") && lower !== "meta-inf/container.xml";
-    });
+  const rootPath = musicXmlContainerRootPath(containerXml)
+    ?? fallbackMusicXmlRootPath(Object.entries(zip.files).map(([entryPath, entry]) => ({
+      path: entryPath,
+      isDirectory: entry.dir,
+    })));
   const scoreEntry = rootPath ? zip.file(rootPath) : null;
   if (!scoreEntry) throw new Error(`MXL 文件中没有找到 MusicXML 谱面：${filePath}`);
   return `sha256:${createHash("sha256")

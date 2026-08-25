@@ -6,6 +6,7 @@ import JSZip from "jszip";
 import type { ScoreAnalysis } from "../../src/analysis/types";
 import { buildLeftHandChordAnalysis } from "../../src/lib/analysis/chords";
 import { parseMusicXml } from "../../src/lib/musicXml";
+import { musicXmlContainerRootPath } from "../musicxml-container";
 
 const ANALYSIS_DIR = "data/analyses";
 const SCORE_DIR = "data/scores";
@@ -32,8 +33,7 @@ async function readScoreXml(sourcePath: string): Promise<string> {
   if (!containerXml) {
     throw new Error(`${sourcePath}: MXL container.xml is missing`);
   }
-  const container = new DOMParser().parseFromString(containerXml, "application/xml");
-  const scorePath = container.querySelector("rootfile")?.getAttribute("full-path");
+  const scorePath = musicXmlContainerRootPath(containerXml);
   if (!scorePath) {
     throw new Error(`${sourcePath}: MXL container does not define a score path`);
   }

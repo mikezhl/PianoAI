@@ -67,6 +67,27 @@ describe("AskAiDialog", () => {
     opener.remove();
   });
 
+  it("keeps reverse tab navigation inside the dialog from its initial focus", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    await act(async () => root.render(
+      <AskAiDialog open prompt="Prompt" onClose={vi.fn()} />,
+    ));
+    const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+    const prompt = container.querySelector(".ask-ai-prompt") as HTMLElement;
+    expect(document.activeElement).toBe(dialog);
+
+    await act(async () => dialog.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
+    ));
+    expect(document.activeElement).toBe(prompt);
+
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
   it("falls back to selection-based copying when Clipboard API is rejected", async () => {
     const writeText = vi.fn().mockRejectedValue(new Error("denied"));
     const execCommand = vi.fn().mockReturnValue(true);

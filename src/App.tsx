@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
+import { CircleAlert, X } from "lucide-react";
 import PianoKeyboard from "./components/PianoKeyboard";
 import PracticeControls from "./components/PracticeControls";
 import ScoreViewer from "./components/ScoreViewer";
@@ -21,6 +22,7 @@ import { readScoreXmlFromFile, readScoreXmlFromUrl } from "./lib/fileImport";
 import { groupsContainAllPressed, parseMusicXml } from "./lib/musicXml";
 import { useMidi } from "./lib/midi";
 import { sha256Text } from "./lib/scoreIdentity";
+import { buildUnfoldedScore } from "./lib/scoreUnfold";
 import {
   buildLoopSteps,
   buildScorePlaybackSteps,
@@ -34,7 +36,11 @@ import {
   ticksToMilliseconds,
 } from "./lib/playbackTiming";
 import { clampScoreZoom, floorScoreZoomToStep, MAX_SCORE_ZOOM, MIN_SCORE_ZOOM } from "./lib/scoreZoom";
-import { buildAgentPrompt, resolveAgentGuideUrl } from "./lib/agentPrompt";
+import {
+  buildAgentPrompt,
+  resolveAgentGuideUrl,
+  type AgentPerformanceContext,
+} from "./lib/agentPrompt";
 import { Hand, ScoreData, SelectionState } from "./types";
 import type { ScoreIdentity } from "./performance/types";
 import useScoreInteraction from "./hooks/useScoreInteraction";
@@ -125,6 +131,7 @@ export default function App() {
   const scoreLoadSessionRef = useRef(0);
   const scorePlaybackStartSessionRef = useRef(0);
   const [score, setScore] = useState<ScoreData | null>(null);
+  const [playbackScore, setPlaybackScore] = useState<ScoreData | null>(null);
   const [scoreIdentity, setScoreIdentity] = useState<ScoreIdentity | null>(null);
   const [appMode, setAppMode] = useState<AppMode>("practice");
   const [analysis, setAnalysis] = useState<ScoreAnalysis | null>(null);
@@ -145,6 +152,8 @@ export default function App() {
   const [selectedLibraryItemId, setSelectedLibraryItemId] = useState<string | null>(null);
   const [midiPanelOpen, setMidiPanelOpen] = useState(false);
   const [askAiDialogOpen, setAskAiDialogOpen] = useState(false);
+  const [performancePromptContext, setPerformancePromptContext] =
+    useState<AgentPerformanceContext | null>(null);
   const [pointerPressedNotes, setPointerPressedNotes] = useState<number[]>([]);
   const [pointerInputEventId, setPointerInputEventId] = useState(0);
   const [selection, setSelection] = useState<SelectionState>({
@@ -167,15 +176,28 @@ export default function App() {
   );
   const effectiveLayoutMode = viewportProfile.layoutMode;
   const agentPrompt = useMemo(
-    () => buildAgentPrompt(resolveAgentGuideUrl(window.location.href)),
-    [],
+    () => buildAgentPrompt(resolveAgentGuideUrl(window.location.href), {
+      score: selectedLibraryItem?.scoreId ? {
+        title: selectedLibraryItem.name,
+        scoreId: selectedLibraryItem.scoreId,
+      } : undefined,
+      performance: appMode === "performance"
+        && performancePromptContext
+        && performancePromptContext.scoreId === selectedLibraryItem?.scoreId
+        ? performancePromptContext
+        : undefined,
+    }),
+    [appMode, performancePromptContext, selectedLibraryItem],
   );
 
-  const loadScoreXml = useCallback((xml: string, fileName: string) => {
+  const loadScoreXml = useCallback((xml: string, fileName: string, displayTitle?: string) => {
     const parsed = parseMusicXml(xml, fileName);
+    const canonicalScore = displayTitle ? { ...parsed, title: displayTitle } : parsed;
+    const unfoldedScore = buildUnfoldedScore(canonicalScore);
     scorePlaybackStartSessionRef.current += 1;
     cancelScheduledPlayback();
-    setScore(parsed);
+    setScore(canonicalScore);
+    setPlaybackScore(unfoldedScore);
     setImportError(null);
     setIsPlaying(false);
     setIsScorePlaybackStarting(false);
@@ -187,8 +209,11 @@ export default function App() {
     setScoreZoomMax(MAX_SCORE_ZOOM);
   }, []);
 
-  const scorePlaybackSteps = useMemo(() => score ? buildScorePlaybackSteps(score) : [], [score]);
-  const scorePlaybackTimelineTicks = score?.timelineTotalTicks ?? score?.totalTicks ?? 0;
+  const scorePlaybackSteps = useMemo(
+    () => playbackScore ? buildScorePlaybackSteps(playbackScore) : [],
+    [playbackScore],
+  );
+  const scorePlaybackTimelineTicks = playbackScore?.totalTicks ?? 0;
   const activePlaybackStep = scorePlaybackSteps[currentStepIndex] ?? null;
   const activePlaybackTick = activePlaybackStep?.timelineTick
     ?? (currentStepIndex >= scorePlaybackSteps.length ? scorePlaybackTimelineTicks : 0);
@@ -205,7 +230,7 @@ export default function App() {
     resizeSelectionBoundary,
     moveSelection,
   } = useScoreInteraction({
-    score,
+    score: playbackScore,
     selection,
     setSelection,
     navigationFallbackGroup: activeGroups[0] ?? null,
@@ -220,7 +245,10 @@ export default function App() {
     () => activeGroups.filter((group) => !handEnabled(group, followLeft, followRight)),
     [activeGroups, followLeft, followRight],
   );
-  const loopSteps = useMemo(() => (score ? buildLoopSteps(score, selection) : []), [score, selection]);
+  const loopSteps = useMemo(
+    () => (playbackScore ? buildLoopSteps(playbackScore, selection) : []),
+    [playbackScore, selection],
+  );
   const selectedStartGroup = selectedGroups.length === 1 ? selectedGroups[0] : null;
   const loopTargetStep =
     selectedGroups.length > 1 && loopSteps.length > 0 ? loopSteps[selection.loopIndex % loopSteps.length] ?? null : null;
@@ -238,7 +266,7 @@ export default function App() {
     ? scorePlaybackSteps.find((step) => step.groups.some((group) => group.id === selectedStartGroup.id))?.timelineTick
       ?? selectedStartGroup.absoluteTick
     : null;
-  const hoveredGroup = score?.noteGroups.find((group) => group.id === hoveredGroupId) ?? null;
+  const hoveredGroup = playbackScore?.noteGroups.find((group) => group.id === hoveredGroupId) ?? null;
   const usesLoopPlayback = selectedGroups.length > 1 && loopSteps.length > 0;
   const practicePositionTick = loopTargetStep?.tick
     ?? (!isPlaying && selectedStartPlaybackTick != null && !scorePlaybackSeeked
@@ -249,7 +277,7 @@ export default function App() {
     : 0;
   const scorePlaybackEndTick = usesLoopPlayback
     ? Math.min(
-      score?.totalTicks ?? 0,
+      playbackScore?.totalTicks ?? 0,
       loopSteps[loopSteps.length - 1].tick
         + Math.max(1, ...loopSteps[loopSteps.length - 1].groups.map((group) => group.durationTicks)),
     )
@@ -396,7 +424,7 @@ export default function App() {
   }, []);
 
   const advanceStep = useCallback(() => {
-    if (!score || scorePlaybackSteps.length === 0) {
+    if (!playbackScore || scorePlaybackSteps.length === 0) {
       return;
     }
 
@@ -409,10 +437,10 @@ export default function App() {
 
       return current + 1;
     });
-  }, [score, scorePlaybackSteps.length]);
+  }, [playbackScore, scorePlaybackSteps.length]);
 
   const setScorePlaybackPosition = useCallback((positionMs: number, startPlayback: boolean) => {
-    if (!score || scorePlaybackDurationMs <= 0) return;
+    if (!playbackScore || scorePlaybackDurationMs <= 0) return;
     cancelScheduledPlayback();
     const requestedRatio = Math.max(0, Math.min(1, positionMs / scorePlaybackDurationMs));
     const ratio = startPlayback && requestedRatio >= 1 ? 0 : requestedRatio;
@@ -443,7 +471,7 @@ export default function App() {
     setIsPlaying(startPlayback);
   }, [
     loopSteps,
-    score,
+    playbackScore,
     scorePlaybackDurationMs,
     scorePlaybackEndTick,
     scorePlaybackStartTick,
@@ -457,7 +485,7 @@ export default function App() {
   }, [setScorePlaybackPosition]);
 
   const startScorePlaybackAt = useCallback((positionMs: number) => {
-    if (!score) {
+    if (!playbackScore) {
       fileInputRef.current?.click();
       return;
     }
@@ -472,7 +500,7 @@ export default function App() {
       if (!ready) return;
       setScorePlaybackPosition(positionMs, true);
     });
-  }, [midi.status, requestAccess, score, setScorePlaybackPosition]);
+  }, [midi.status, playbackScore, requestAccess, setScorePlaybackPosition]);
 
   const handleFileChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -482,14 +510,15 @@ export default function App() {
 
     const session = scoreLoadSessionRef.current + 1;
     scoreLoadSessionRef.current = session;
+    setImportError(null);
     void readScoreXmlFromFile(file)
       .then(async (xml) => ({ xml, canonicalHash: await sha256Text(xml) }))
       .then(({ xml, canonicalHash }) => {
         if (scoreLoadSessionRef.current !== session) {
           return;
         }
-        loadScoreXml(xml, file.name);
         const matchingLibraryItem = MUSICXML_LIBRARY.find((item) => item.canonicalHash === canonicalHash);
+        loadScoreXml(xml, file.name, matchingLibraryItem?.name);
         setSelectedLibraryItemId(matchingLibraryItem?.id ?? null);
       })
       .catch((error) => {
@@ -597,7 +626,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (!isPlaying || !score) {
+    if (!isPlaying || !playbackScore) {
       return;
     }
 
@@ -657,7 +686,7 @@ export default function App() {
     loopWaitingGroups.length,
     playbackBpm,
     referenceGroups,
-    score,
+    playbackScore,
     selection.loopIndex,
     scorePlaybackSteps,
     scorePlaybackTimelineTicks,
@@ -700,7 +729,7 @@ export default function App() {
   }
 
   function togglePlay() {
-    if (!score) {
+    if (!playbackScore) {
       fileInputRef.current?.click();
       return;
     }
@@ -792,7 +821,7 @@ export default function App() {
         if (scoreLoadSessionRef.current !== session) {
           return;
         }
-        loadScoreXml(xml, libraryItem.fileName);
+        loadScoreXml(xml, libraryItem.fileName, libraryItem.name);
         setSelectedLibraryItemId(libraryItem.id);
       })
       .catch((error) => {
@@ -888,12 +917,29 @@ export default function App() {
         onClose={() => setAskAiDialogOpen(false)}
       />
 
-      {importError ? <div className="notice-strip">{importError}</div> : null}
+      {importError ? (
+        <div className="notice-strip" role="alert">
+          <CircleAlert className="notice-strip-icon" size={20} aria-hidden="true" />
+          <span className="notice-strip-copy">
+            <strong>无法导入谱面</strong>
+            <span>{importError}</span>
+          </span>
+          <button
+            type="button"
+            className="notice-strip-dismiss"
+            onClick={() => setImportError(null)}
+            aria-label="关闭导入提示"
+            title="关闭"
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
 
       {appMode === "practice" ? (
         <>
           <ScoreViewer
-            score={score}
+            score={playbackScore}
             scoreZoom={scoreZoom / 100}
             progressCurrentTime={practiceCurrentTime}
             progressTotalTime={practiceTotalTime}
@@ -944,6 +990,7 @@ export default function App() {
       ) : (
         <PerformanceWorkspace
           score={score}
+          displayScore={playbackScore}
           scoreIdentity={scoreIdentity}
           analysis={analysis}
           scoreZoom={scoreZoom / 100}
@@ -965,6 +1012,7 @@ export default function App() {
           onResizeSelectionBoundary={resizeSelectionBoundary}
           onClearSelection={handleClearSelection}
           onDismissSelection={dismissSelection}
+          onPromptContextChange={setPerformancePromptContext}
         />
       )}
     </main>

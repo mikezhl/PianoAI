@@ -3,7 +3,8 @@
 ## Communication and language
 
 - Respond to the user in Chinese with a clear, non-repetitive structure.
-- Write code, UI copy, code comments, and image annotations in English.
+- Write code, code comments, and image annotations in English.
+- Write UI copy and README content in Chinese.
 - Before editing, inspect the relevant code and identify material ambiguity. Ask the user only when repository evidence cannot resolve a choice that would change behavior or scope.
 - Keep progress updates concise and report failed checks honestly.
 
@@ -65,6 +66,8 @@ Keep facts, model evidence, external claims, and interpretation distinguishable 
 - Keep practice, analysis, and performance state boundaries explicit.
 - Follow `docs/responsive-layout.md` for the shared viewport profile, logical-landscape rotation, transformed coordinates, pointer capabilities, mode layouts, and verification matrix.
 - Practice, analysis, and performance must use the same root `data-layout-mode`; never add a mode-specific orientation override or structural layout based on the physical portrait width.
+- Practice and performance render a display-only unfolded playback score for simple repeats. Analysis renders the canonical written score. Never persist the unfolded display XML or treat its duplicated measures as canonical notation.
+- Unfolded display notes retain canonical `ScoreNoteRef` coordinates plus `playbackOccurrence`; selection, playback cursors, and performance overlays use unfolded timeline ticks and occurrence-specific group IDs.
 - Maintain keyboard, pointer, MIDI, playback, and selection behavior when editing shared score interaction code.
 - Test desktop and `390x844` mobile layouts. Check overflow, long-score rendering, range navigation, cursor position, and audio controls.
 - Do not add runtime AI calls for built-in score analysis or reference interpretation generation.

@@ -9,6 +9,10 @@ import {
   referenceAudioDirectory,
   scoreCatalogPath,
 } from "../project-paths";
+import {
+  assertReferenceCollectionAllowed,
+  mergeSinglePerformerReferences,
+} from "./reference-catalog-policy";
 
 interface SourcePlanItem {
   interpretationId: string;
@@ -73,8 +77,20 @@ const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
 };
 
 if (plan.schemaVersion !== "1.0.0") throw new Error("Unsupported reference source plan");
+assertReferenceCollectionAllowed(
+  [],
+  plan.sources.map((source) => ({
+    interpretationId: source.interpretationId,
+    score: { scoreId: source.scoreId },
+    performerId: source.performerId,
+  })),
+  false,
+);
 if (process.argv.includes("--help")) {
-  console.log("Usage: tsx tools/performance/collect-reference-audio.ts [--all | --reference <interpretation-id>]");
+  console.log(
+    "Usage: tsx tools/performance/collect-reference-audio.ts "
+    + "[--all | --reference <interpretation-id>] [--replace]",
+  );
   process.exit(0);
 }
 if (!existsSync(collectionPython)) {
@@ -163,8 +179,19 @@ function probe(audioPath: string): CatalogEntry["audio"] {
   };
 }
 
+const sources = selectedSources();
+const replaceExistingRecording = process.argv.includes("--replace");
+assertReferenceCollectionAllowed(
+  catalog.references,
+  sources.map((source) => ({
+    interpretationId: source.interpretationId,
+    score: { scoreId: source.scoreId },
+    performerId: source.performerId,
+  })),
+  replaceExistingRecording,
+);
 mkdirSync(audioDirectory, { recursive: true });
-const additions = selectedSources().map((source): CatalogEntry => {
+const additions = sources.map((source): CatalogEntry => {
   const score = manifest.items.find((item) => item.scoreId === source.scoreId);
   if (!score) throw new Error(`Unknown score: ${source.scoreId}`);
   const audioPath = safeAudioPath(source.audioFile);
@@ -184,35 +211,17 @@ const additions = selectedSources().map((source): CatalogEntry => {
   };
 });
 
-const additionsById = new Map(additions.map((entry) => [entry.interpretationId, entry]));
-const replacementKeys = new Set(additions.map((entry) => `${entry.score.scoreId}:${entry.performerId}`));
-const references = catalog.references
-  .filter((entry) => {
-    const replacementKey = `${entry.score.scoreId}:${entry.performerId}`;
-    return !replacementKeys.has(replacementKey) || additionsById.has(entry.interpretationId);
-  })
-  .map((entry) => additionsById.get(entry.interpretationId) ?? entry);
-const existingIds = new Set(references.map((entry) => entry.interpretationId));
-for (const source of plan.sources) {
-  const addition = additionsById.get(source.interpretationId);
-  if (addition && !existingIds.has(addition.interpretationId)) {
-    references.push(addition);
-    existingIds.add(addition.interpretationId);
-  }
-}
+const references = mergeSinglePerformerReferences(
+  catalog.references,
+  additions,
+  replaceExistingRecording,
+);
 
 if (process.argv.includes("--all")) {
   const missingPlanned = plan.sources.filter((source) =>
     !references.some((entry) => entry.interpretationId === source.interpretationId));
   if (missingPlanned.length > 0) {
     throw new Error(`Catalog is missing planned source(s): ${missingPlanned.map((item) => item.interpretationId).join(", ")}`);
-  }
-  for (const score of manifest.items) {
-    const scoreReferences = references.filter((entry) => entry.score.scoreId === score.scoreId);
-    const performerIds = new Set(scoreReferences.map((entry) => entry.performerId));
-    if (performerIds.size !== scoreReferences.length) {
-      throw new Error(`${score.scoreId} contains duplicate performers`);
-    }
   }
 }
 

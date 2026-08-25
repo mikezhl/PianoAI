@@ -24,6 +24,7 @@ import {
 } from "./automated-performance-validation";
 import { loadCanonicalScore } from "./canonical-score";
 import { canonicalTextSha256 } from "./content-hash";
+import { assertUniqueScorePerformers } from "./reference-catalog-policy";
 import {
   evaluationPath,
   interpretationPath,
@@ -76,6 +77,7 @@ if (!validateRenderedCatalog(renderedCatalog)) {
     `rendered performance catalog schema mismatch: ${JSON.stringify(validateRenderedCatalog.errors)}`,
   );
 }
+assertUniqueScorePerformers(catalog.references);
 
 const scores = new Map(analysisManifest.items.map((item) => [item.scoreId, item]));
 const interpretationIds = new Set<string>();

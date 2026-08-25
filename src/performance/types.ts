@@ -41,6 +41,7 @@ export interface PerformanceTimeAnchor {
 
 export interface TempoSample {
   scorePosition: ScorePosition;
+  timelineTick?: number;
   quarterBpm?: number;
   metricalBeat: { numerator: number; denominator: number };
   metricalBeatBpm?: number;

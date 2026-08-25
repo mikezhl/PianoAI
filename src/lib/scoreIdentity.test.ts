@@ -7,6 +7,7 @@ import {
   scoreRangeToTickBounds,
   tickBoundsToScoreRange,
   tickToScorePosition,
+  timelineTickBoundsToScoreRange,
   timelineTickToScorePosition,
   ticksToQuarterRational,
 } from "./scoreIdentity";
@@ -97,5 +98,17 @@ describe("score identity", () => {
       ...tickToScorePosition(repeatedScore, 2160),
       playbackOccurrence: 0,
     })).toBe(3600);
+    expect(timelineTickBoundsToScoreRange(repeatedScore, 2160, 2880)).toEqual({
+      start: {
+        measureIndex: 1,
+        offsetQuarter: { numerator: 1, denominator: 2 },
+        playbackOccurrence: 1,
+      },
+      end: {
+        measureIndex: 1,
+        offsetQuarter: { numerator: 2, denominator: 1 },
+        playbackOccurrence: 1,
+      },
+    });
   });
 });

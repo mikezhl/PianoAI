@@ -9,6 +9,10 @@
 
 Do not create static analysis for an arbitrary browser import. Static records are tied to reviewed library bytes by SHA-256.
 
+Browser practice import accepts one `score-partwise` piano part and simple forward/backward repeats played twice. Reject multiple parts, nested or combined repeat boundaries, endings, measure-repeat notation, non-default repeat counts, sustains crossing repeat boundaries, and D.C./D.S./Segno/Coda jumps with a clear in-app message. These restrictions do not replace the stricter review required for canonical library ingestion.
+
+Practice and performance may derive an in-memory unfolded display score from the canonical or imported XML. The derived XML duplicates playback occurrences only for rendering and interaction, keeps canonical note references plus `playbackOccurrence`, and must never be written to `data/scores/`. Static analysis always uses canonical written measure order.
+
 ## Owned records
 
 - `data/scores/<score-id>.mxl`: canonical notation source and notation fact authority.

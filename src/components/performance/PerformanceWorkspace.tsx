@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AudioWaveform, Focus } from "lucide-react";
 import type { AnalysisSection, ScoreAnalysis, ScoreRange } from "../../analysis/types";
+import type { AgentPerformanceContext } from "../../lib/agentPrompt";
 import {
   cancelScheduledPlayback,
   PERFORMANCE_PLAYBACK_START_DELAY_MS,
@@ -12,6 +13,7 @@ import { formatPlaybackTime } from "../../lib/playbackTiming";
 import {
   scoreRangeToTickBounds,
   tickBoundsToScoreRange,
+  timelineTickBoundsToScoreRange,
 } from "../../lib/scoreIdentity";
 import {
   buildTempoProfile,
@@ -64,6 +66,7 @@ function initialDynamicsScaleMode(): DynamicsScaleMode {
 
 interface PerformanceWorkspaceProps {
   score: ScoreData | null;
+  displayScore?: ScoreData | null;
   scoreIdentity: ScoreIdentity | null;
   analysis: ScoreAnalysis | null;
   scoreZoom: number;
@@ -85,6 +88,7 @@ interface PerformanceWorkspaceProps {
   onResizeSelectionBoundary: (edge: "start" | "end", tick: number) => void;
   onClearSelection: () => void;
   onDismissSelection: () => void;
+  onPromptContextChange?: (context: AgentPerformanceContext | null) => void;
 }
 
 function formatRange(range: ScoreRange): string {
@@ -240,6 +244,7 @@ async function waitForAudioMetadata(audio: HTMLAudioElement): Promise<void> {
 
 export default function PerformanceWorkspace({
   score,
+  displayScore = score,
   scoreIdentity,
   analysis,
   scoreZoom,
@@ -261,6 +266,7 @@ export default function PerformanceWorkspace({
   onResizeSelectionBoundary,
   onClearSelection,
   onDismissSelection,
+  onPromptContextChange,
 }: PerformanceWorkspaceProps) {
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const playbackFrameRef = useRef<number | null>(null);
@@ -307,23 +313,32 @@ export default function PerformanceWorkspace({
     }
   }, [dynamicsScaleMode]);
 
+  useEffect(() => {
+    onPromptContextChange?.(selectedReference ? {
+      scoreId: selectedReference.score.scoreId,
+      performerName: selectedReference.performerName,
+      interpretationId: selectedReference.interpretationId,
+    } : null);
+    return () => onPromptContextChange?.(null);
+  }, [onPromptContextChange, selectedReference]);
+
   const selectedGroups = useMemo(
-    () => score ? getSelectedGroups(score, selection) : [],
-    [score, selection],
+    () => displayScore ? getSelectedGroups(displayScore, selection) : [],
+    [displayScore, selection],
   );
   const selectedStartGroup = selectedGroups.length === 1 ? selectedGroups[0] : null;
   const playbackTarget = useMemo(() => {
-    if (!score) return null;
+    if (!score || !displayScore) return null;
     const selectedRange = selection.range;
     if (selectedRange && selectedGroups.length > 1) {
       const endTick = selectedGroups.length > 0
         ? Math.max(...selectedGroups.map((group) => group.absoluteTick + Math.max(1, group.durationTicks)))
         : Math.min(score.totalTicks, selectedRange.endTick + 1);
-      const range = tickBoundsToScoreRange(score, selectedRange.startTick, endTick);
+      const range = timelineTickBoundsToScoreRange(score, selectedRange.startTick, endTick);
       return { range, label: formatRange(range) };
     }
     return { range: tickBoundsToScoreRange(score, 0, score.totalTicks), label: "全曲" };
-  }, [score, selectedGroups, selection.range]);
+  }, [displayScore, score, selectedGroups, selection.range]);
   const playbackRangeKey = playbackTarget ? JSON.stringify(playbackTarget.range) : "";
   const displaySections = useMemo<AnalysisSection[]>(() => {
     if (analysis?.sections.length) return analysis.sections;
@@ -442,10 +457,10 @@ export default function PerformanceWorkspace({
     return { label, detail, title: `${label}摘要：${detail}` };
   }, [playbackTarget, referenceTempo, score, selectedReference]);
   const detailedVisualization = useMemo(
-    () => score && selectedReference
-      ? buildReferencePerformanceVisualization(score, selectedReference)
+    () => score && displayScore && selectedReference
+      ? buildReferencePerformanceVisualization(score, selectedReference, displayScore)
       : null,
-    [score, selectedReference],
+    [displayScore, score, selectedReference],
   );
   const standardizedNotes = useMemo(
     () => score && playbackTarget && selectedReference
@@ -480,7 +495,8 @@ export default function PerformanceWorkspace({
   const selectionPlaybackPositionMs = useMemo(() => {
     if (!selection.range) return 0;
     if (!selectedStartGroup || standardizedNotes.length === 0) return null;
-    const groupNotes = standardizedNotes.filter((note) => note.scoreGroupId === selectedStartGroup.id);
+    const groupNotes = standardizedNotes.filter((note) =>
+      note.scoreTick === selectedStartGroup.absoluteTick);
     if (groupNotes.length === 0) return null;
     const firstGroupTick = Math.min(...groupNotes.map((note) => note.scoreTick));
     const firstGroupOnsetUs = Math.min(
@@ -554,10 +570,9 @@ export default function PerformanceWorkspace({
     [playbackCursorFrames, playbackScoreTick],
   );
   const playbackActiveGroups = useMemo(() => {
-    if (!score || !playbackCursorFrame) return [];
-    const activeIds = new Set(playbackCursorFrame.groupIds);
-    return score.noteGroups.filter((group) => activeIds.has(group.id));
-  }, [playbackCursorFrame, score]);
+    if (!displayScore || !playbackCursorFrame) return [];
+    return displayScore.noteGroups.filter((group) => group.absoluteTick === playbackCursorFrame.tick);
+  }, [displayScore, playbackCursorFrame]);
   const cancelOriginalPlaybackFrame = useCallback(() => {
     if (originalPlaybackFrameRef.current != null) cancelAnimationFrame(originalPlaybackFrameRef.current);
     originalPlaybackFrameRef.current = null;
@@ -640,6 +655,9 @@ export default function PerformanceWorkspace({
     originalAudioRef.current?.pause();
     standardizedAudioRef.current?.pause();
   }, [cancelOriginalPlaybackFrame, cancelPlaybackFrame]);
+  useEffect(() => {
+    resetPlaybackAt(0);
+  }, [resetPlaybackAt, score]);
   useEffect(() => {
     resetPlaybackAt(0);
   }, [playbackRangeKey, resetPlaybackAt]);
@@ -1107,7 +1125,7 @@ export default function PerformanceWorkspace({
       >
         <div className="performance-score">
           <ScoreViewer
-            score={score}
+            score={displayScore}
             scoreZoom={scoreZoom}
             showScrollProgress={false}
             onScoreZoomLimitChange={onScoreZoomLimitChange}

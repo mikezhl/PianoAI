@@ -178,6 +178,35 @@ const repeatedScore = {
   ],
   timelineTotalTicks: 960,
 } satisfies ScoreData;
+const repeatedDisplayScore = {
+  ...repeatedScore,
+  noteGroups: [0, 1].flatMap((playbackOccurrence) =>
+    repeatedScore.noteGroups.map((group) => ({
+      ...group,
+      id: `display-${playbackOccurrence}-${group.id}`,
+      measureIndex: playbackOccurrence,
+      absoluteTick: playbackOccurrence * 480 + group.startTick,
+      notes: group.notes.map((note) => ({
+        ...note,
+        id: `display-${playbackOccurrence}-${note.id}`,
+        measureIndex: playbackOccurrence,
+        absoluteTick: playbackOccurrence * 480 + note.startTick,
+        scoreRef: { ...note.scoreRef, playbackOccurrence },
+      })),
+    }))),
+  measureStarts: [0, 480],
+  measureDurations: [480, 480],
+  measureTimeSignatures: [
+    { beats: 4, beatType: 4 },
+    { beats: 4, beatType: 4 },
+  ],
+  totalTicks: 960,
+  measurePlaybackOrder: [
+    { measureIndex: 0, playbackOccurrence: 0, timelineStartTick: 0, durationTicks: 480 },
+    { measureIndex: 1, playbackOccurrence: 0, timelineStartTick: 480, durationTicks: 480 },
+  ],
+  timelineTotalTicks: 960,
+} satisfies ScoreData;
 const analysis = {
   form: {
     label: "A–B–Coda",
@@ -395,6 +424,35 @@ afterEach(() => {
 });
 
 describe("PerformanceWorkspace", () => {
+  it("reports the selected pianist context and clears it on unmount", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onPromptContextChange = vi.fn();
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      onPromptContextChange,
+    })));
+    await vi.waitFor(() => expect(onPromptContextChange).toHaveBeenLastCalledWith({
+      scoreId: "score",
+      performerName: "Pianist One",
+      interpretationId: "one",
+    }));
+
+    const referenceMenu = topbarTarget.querySelector('button[aria-label="专业演绎"]') as HTMLButtonElement;
+    await act(async () => referenceMenu.click());
+    const secondReference = Array.from(topbarTarget.querySelectorAll(".performance-menu-option"))
+      .find((option) => option.textContent?.includes("Pianist Two")) as HTMLButtonElement;
+    await act(async () => secondReference.click());
+    await vi.waitFor(() => expect(onPromptContextChange).toHaveBeenLastCalledWith({
+      scoreId: "score",
+      performerName: "Pianist Two",
+      interpretationId: "two",
+    }));
+
+    await act(async () => root.unmount());
+    expect(onPromptContextChange).toHaveBeenLastCalledWith(null);
+  });
+
   it("默认展示第一位演奏者且菜单只列出真实演奏者", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -891,6 +949,36 @@ describe("PerformanceWorkspace", () => {
     await act(async () => root.unmount());
   });
 
+  it("plays a multi-group selection from the second displayed repeat occurrence", async () => {
+    referenceFixtures = [repeatedReference()];
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      score: repeatedScore,
+      displayScore: repeatedDisplayScore,
+      selectedIds: ["display-1-group", "display-1-group-2"],
+      selection: {
+        range: { startTick: 480, endTick: 720, hands: ["right"] },
+        loopIndex: 0,
+      },
+    })));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+
+    const progress = container.querySelector('input[aria-label="标准化演绎播放进度"]') as HTMLInputElement;
+    expect(Number(progress.value)).toBe(0);
+    expect(Number(progress.max)).toBeCloseTo(1_000, 0);
+    await act(async () => (
+      container.querySelector('button[aria-label="播放标准化演绎"]') as HTMLButtonElement
+    ).click());
+    expect((container.querySelector(
+      'audio[data-playback-source="standardized"]',
+    ) as HTMLAudioElement).currentTime).toBeCloseTo(1, 3);
+    await act(async () => root.unmount());
+  });
+
   it("机械原谱拖动结束后从新位置恢复而不是回到拖动前", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -1181,6 +1269,27 @@ describe("PerformanceWorkspace", () => {
     })));
 
     expect(playingMedia.has(standardizedAudio)).toBe(false);
+    await act(async () => root.unmount());
+  });
+
+  it("clears stale interpretation playback when the score changes to the same range", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(PerformanceWorkspace, workspaceProps())));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state")).toBe("ready");
+    });
+    await act(async () => (container.querySelector('button[aria-label="播放标准化演绎"]') as HTMLButtonElement).click());
+    const standardizedAudio = container.querySelector('audio[data-playback-source="standardized"]') as HTMLAudioElement;
+    expect(playingMedia.has(standardizedAudio)).toBe(true);
+
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      score: { ...score, title: "Replacement score" },
+    })));
+
+    expect(playingMedia.has(standardizedAudio)).toBe(false);
+    expect(container.querySelector('button[aria-label="播放标准化演绎"]')).not.toBeNull();
     await act(async () => root.unmount());
   });
 

@@ -84,6 +84,8 @@ npx tsx tools/performance/generate-reference-performance.ts `
 npm run performance:finalize
 ```
 
+同一作品对每位演奏家只发布一份参考录音。若计划中的新 `interpretationId` 与 catalog 中同作品、同演奏家的现有录音冲突，收集命令会在下载前停止；确认替换时显式增加 `--replace`。使用相同 `interpretationId` 刷新原记录不需要该参数。
+
 完成后执行[共享完成流程](../../docs/development-build-and-data.md#completion-workflows)，并按 skill 要求进行真实桌面和移动端验证。
 
 ## 渲染标准化演绎
@@ -102,11 +104,12 @@ npm run performance:render -- --all
 ```powershell
 npm run performance:generate:planned
 npm run performance:generate:planned -- --workers 2
+npm run performance:generate:planned -- --reuse-transcriptions
 npm run performance:generate
 npm run performance:generate:cached
 ```
 
-`generate:planned` 默认单 worker，并跳过已有 evaluation + interpretation 的计划项。只有实测显存余量充足时才提高 worker；多进程会各自加载一份 CUDA 模型。
+`generate:planned` 默认单 worker，并跳过已有 evaluation + interpretation 的计划项。它默认重新生成转录；只有确认全部缓存输入身份未变化时才显式传入 `--reuse-transcriptions`。只有实测显存余量充足时才提高 worker；多进程会各自加载一份 CUDA 模型。
 
 以下任一变化都必须丢弃旧转录/同步缓存：音频字节或裁切、MXL 或 `sourceHash`、FFmpeg 规范化、PyTorch/模型/checkpoint、同步特征、匹配算法、门控策略。`generate:cached` 只适用于这些输入全部未变的情况。
 

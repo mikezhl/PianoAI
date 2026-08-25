@@ -134,6 +134,17 @@ export function tickBoundsToScoreRange(score: ScoreData, startTick: number, endT
   };
 }
 
+export function timelineTickBoundsToScoreRange(
+  score: ScoreData,
+  startTick: number,
+  endTick: number,
+): ScoreRange {
+  return {
+    start: timelineTickToScorePosition(score, Math.min(startTick, endTick)),
+    end: timelineTickToScorePosition(score, Math.max(startTick, endTick)),
+  };
+}
+
 export async function sha256Text(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", bytes);

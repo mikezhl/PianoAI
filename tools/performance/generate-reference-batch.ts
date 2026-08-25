@@ -30,6 +30,7 @@ const statusPath = path.join(cacheDirectory, "performance-batch-status.json");
 const tsxCli = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
 const generator = path.join(root, "tools", "performance", "generate-reference-performance.ts");
 const force = process.argv.includes("--all");
+const reuseTranscriptions = process.argv.includes("--reuse-transcriptions");
 const workersArgument = process.argv.indexOf("--workers");
 const workerCount = Math.max(1, Math.min(4, Number(
   workersArgument >= 0 ? process.argv[workersArgument + 1] : 1,
@@ -61,15 +62,6 @@ async function generate(index: number): Promise<void> {
     return;
   }
 
-  const transcriptionPath = path.join(
-    root,
-    ".cache",
-    "performance-tests",
-    source.interpretationId,
-    "amt",
-    "piano-transcription",
-    "events.json",
-  );
   status.status = "running";
   status.startedAt = new Date().toISOString();
   writeStatus();
@@ -81,7 +73,7 @@ async function generate(index: number): Promise<void> {
     source.interpretationId,
     "--skip-validation",
     "--skip-reference-write",
-    ...(existsSync(transcriptionPath) ? ["--reuse-transcriptions"] : []),
+    ...(reuseTranscriptions ? ["--reuse-transcriptions"] : []),
   ];
   const exitCode = await new Promise<number>((resolve, reject) => {
     const child = spawn(process.execPath, args, {

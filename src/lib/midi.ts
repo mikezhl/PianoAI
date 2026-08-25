@@ -166,7 +166,8 @@ export function useMidi() {
       return;
     }
 
-    const inputPorts = Array.from(access.inputs.values());
+    const inputPorts = Array.from(access.inputs.values())
+      .filter((input) => input.state !== "disconnected");
     const connectedInputIds = new Set(inputPorts.map((input) => input.id));
     const disconnectedInputIds = [...connectedInputIdsRef.current]
       .filter((inputId) => !connectedInputIds.has(inputId));

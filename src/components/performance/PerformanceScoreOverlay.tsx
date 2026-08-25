@@ -185,6 +185,10 @@ function formatQuarterBpm(value: number): string {
   return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
 }
 
+function tempoSampleTick(score: ScoreData, sample: TempoSample): number {
+  return sample.timelineTick ?? scorePositionToTick(score, sample.scorePosition);
+}
+
 export function formatMeasureLabel(score: ScoreData, measureIndex: number): string {
   const displayNumber = score.measureNumbers?.[measureIndex];
   if (!displayNumber) return `第 ${measureIndex + 1} 小节`;
@@ -314,16 +318,16 @@ function TempoOverlay({
 }) {
   const points = tempo.flatMap((sample, index) => {
     if (sample.normalizedTempoRatio == null || sample.tempoMode === "free-time") return [];
-    const tick = scorePositionToTick(score, sample.scorePosition);
+    const tick = tempoSampleTick(score, sample);
     if (tickInRanges(tick, hiddenRanges)) return [];
     const nextTick = tempo[index + 1]
-      ? scorePositionToTick(score, tempo[index + 1].scorePosition)
+      ? tempoSampleTick(score, tempo[index + 1])
       : score.totalTicks;
     return [{
       x: xAtTick(tick),
       endX: xAtTick(Math.max(tick, nextTick)),
       value: sample.normalizedTempoRatio,
-      measure: formatMeasureLabel(score, sample.scorePosition.measureIndex),
+      measure: formatMeasureLabel(score, measureIndexAtTick(score, tick)),
       tick,
     }];
   });
@@ -340,11 +344,11 @@ function TempoOverlay({
       * (displayBand.middle - displayBand.top);
   const freeTimeRects = tempo.flatMap((sample, index) => {
     if (sample.tempoMode !== "free-time") return [];
-    const tick = scorePositionToTick(score, sample.scorePosition);
+    const tick = tempoSampleTick(score, sample);
     if (tickInRanges(tick, hiddenRanges)) return [];
     const x = xAtTick(tick);
     const next = tempo[index + 1];
-    const right = next ? xAtTick(scorePositionToTick(score, next.scorePosition)) : xAtTick(score.totalTicks);
+    const right = next ? xAtTick(tempoSampleTick(score, next)) : xAtTick(score.totalTicks);
     return [rectPath(x, displayBand.top, Math.max(16, right - x), displayBand.bottom - displayBand.top)];
   });
   const changes = new Map<string, Array<{ path: string; height: number }>>();
@@ -623,16 +627,16 @@ function tempoHoverTargets(
   hiddenRanges: TickRange[],
 ): OverlayHoverTarget[] {
   return tempo.flatMap((sample, index) => {
-    const tick = scorePositionToTick(score, sample.scorePosition);
+    const tick = tempoSampleTick(score, sample);
     if (tickInRanges(tick, hiddenRanges)) return [];
     const nextTick = tempo[index + 1]
-      ? scorePositionToTick(score, tempo[index + 1].scorePosition)
+      ? tempoSampleTick(score, tempo[index + 1])
       : score.totalTicks;
     const startX = xAtTick(tick);
     const endX = xAtTick(Math.max(tick, nextTick));
     const left = Math.min(startX, endX);
     const right = Math.max(startX, endX);
-    const measure = formatMeasureLabel(score, sample.scorePosition.measureIndex);
+    const measure = formatMeasureLabel(score, measureIndexAtTick(score, tick));
     const bpmLabel = sample.quarterBpm == null ? "速度未标定" : `${formatQuarterBpm(sample.quarterBpm)} BPM`;
     const label = sample.tempoMode === "free-time" || sample.normalizedTempoRatio == null
       ? `${measure} · 自由速度`

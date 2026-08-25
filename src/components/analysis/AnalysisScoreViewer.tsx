@@ -515,6 +515,7 @@ export default function AnalysisScoreViewer({
     let visibleChunkIndexes = new Set<number>();
     let reportedRangeKey: string | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let resizeFrameId: number | null = null;
     let hasReadyChunk = false;
     let osmd: (OsmdLike & { load: (xml: string, title: string) => Promise<void> }) | null = null;
     const runtimes = new Map<number, ChunkRuntime>(chunks.map((chunk) => [chunk.index, {
@@ -726,12 +727,14 @@ export default function AnalysisScoreViewer({
             bumpChunkRevision();
             return;
           }
-          removeCroppedSvgElements(clonedSvg);
-          const measurement = withUntransformedApp(chunkElement, () => ({
-            layouts: buildMeasureLayouts(chunkElement, clonedSvg, activeOsmd, targetRange),
-            height: clonedSvg.getBoundingClientRect().height
-              || parseSvgDimension(clonedSvg.getAttribute("height")),
-          }));
+          const measurement = withUntransformedApp(chunkElement, () => {
+            removeCroppedSvgElements(clonedSvg);
+            return {
+              layouts: buildMeasureLayouts(chunkElement, clonedSvg, activeOsmd, targetRange),
+              height: clonedSvg.getBoundingClientRect().height
+                || parseSvgDimension(clonedSvg.getAttribute("height")),
+            };
+          });
           runtime.localLayouts = measurement.layouts;
           const renderedHeight = measurement.height;
           runtime.height = Math.max(
@@ -895,10 +898,15 @@ export default function AnalysisScoreViewer({
         );
         updateVisibleChunks();
         resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-          const width = Math.round(hostElement.clientWidth);
-          if (width > 0 && Math.abs(width - lastWidthRef.current) > 1) {
-            invalidate();
-          }
+          if (resizeFrameId != null) return;
+          resizeFrameId = requestAnimationFrame(() => {
+            resizeFrameId = null;
+            if (disposed) return;
+            const width = Math.round(hostElement.clientWidth);
+            if (width > 0 && Math.abs(width - lastWidthRef.current) > 1) {
+              invalidate();
+            }
+          });
         });
         resizeObserver?.observe(hostElement);
       })
@@ -927,6 +935,9 @@ export default function AnalysisScoreViewer({
       }
       if (scrollFrameRef.current != null) {
         cancelAnimationFrame(scrollFrameRef.current);
+      }
+      if (resizeFrameId != null) {
+        cancelAnimationFrame(resizeFrameId);
       }
       if (renderTimerId != null) {
         window.clearTimeout(renderTimerId);

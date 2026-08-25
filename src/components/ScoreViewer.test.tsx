@@ -211,4 +211,44 @@ describe("ScoreViewer incremental rendering", () => {
 
     await act(async () => root.unmount());
   });
+
+  it("keeps touch panning stable across consecutive pointer events", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(ScoreViewer, viewerProps())));
+    await vi.waitFor(() => expect(osmdMocks.renderCount).toBe(1));
+
+    const scroll = container.querySelector(".score-scroll") as HTMLDivElement;
+    const overlay = container.querySelector(".score-overlay") as HTMLDivElement;
+    scroll.scrollLeft = 40;
+    overlay.setPointerCapture = vi.fn();
+    overlay.getBoundingClientRect = () => ({
+      x: -scroll.scrollLeft,
+      y: 0,
+      width: 1_600,
+      height: 360,
+      top: 0,
+      right: 1_600 - scroll.scrollLeft,
+      bottom: 360,
+      left: -scroll.scrollLeft,
+      toJSON: () => ({}),
+    });
+    const dispatchPointer = async (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY: 20 });
+      Object.defineProperties(event, {
+        pointerId: { value: 1 },
+        pointerType: { value: "touch" },
+      });
+      await act(async () => overlay.dispatchEvent(event));
+    };
+
+    await dispatchPointer("pointerdown", 100);
+    await dispatchPointer("pointermove", 60);
+    expect(scroll.scrollLeft).toBe(80);
+    await dispatchPointer("pointermove", 60);
+    expect(scroll.scrollLeft).toBe(80);
+    await dispatchPointer("pointerup", 60);
+
+    await act(async () => root.unmount());
+  });
 });

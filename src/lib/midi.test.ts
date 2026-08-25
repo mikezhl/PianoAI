@@ -53,10 +53,11 @@ describe("MIDI pressed-note occurrence tracking", () => {
     ]);
   });
 
-  it("emits all-notes-off at the device disconnect time instead of session end", async () => {
+  it("emits all-notes-off when a disconnected port remains in the MIDI input map", async () => {
     const input = {
       id: "device",
       name: "Piano",
+      state: "connected",
       onmidimessage: null as ((event: { data: number[]; timeStamp?: number }) => void) | null,
     };
     const inputs = new Map([[input.id, input]]);
@@ -92,7 +93,7 @@ describe("MIDI pressed-note occurrence tracking", () => {
     expect(midiApi!.midi.pressedNotes).toEqual([60]);
 
     await act(async () => {
-      inputs.delete(input.id);
+      input.state = "disconnected";
       access.onstatechange?.();
     });
     expect(captured.at(-1)).toMatchObject({
@@ -103,6 +104,8 @@ describe("MIDI pressed-note occurrence tracking", () => {
       deviceId: "device",
     });
     expect(midiApi!.midi.pressedNotes).toEqual([]);
+    expect(midiApi!.midi.inputs).toEqual([]);
+    expect(midiApi!.midi.status).toBe("ready");
 
     unsubscribe();
     await act(async () => root.unmount());

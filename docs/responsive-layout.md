@@ -52,6 +52,8 @@ The practice layout keeps the same three structural rows: top bar, score workspa
 Practice uses one horizontally scrollable score surface.
 
 - `.score-scroll` owns horizontal panning and declares `touch-action: pan-x`.
+- Simple repeats are expanded in a display-only score, so the practice cursor and selection move continuously through each playback occurrence instead of jumping back to one written location.
+- Each displayed occurrence has a unique group ID while retaining the canonical note reference and `playbackOccurrence`. The canonical MXL is never rewritten.
 - A predominantly vertical mouse wheel gesture is converted to horizontal score movement.
 - OSMD measurements are taken with the root transform temporarily disabled. This keeps SVG geometry in the score's logical coordinate system instead of the rotated screen coordinate system.
 - Score overlays, selection frames, playback cursors, MIDI markers, and hit testing all use the same logical score coordinates.
@@ -83,6 +85,7 @@ Input behavior follows pointer capability, not screen width.
 
 Analysis mode uses its dedicated chunked, vertically scrolling score renderer but follows the same root viewport and coordinate rules.
 
+- Analysis always renders canonical written measure order, including repeat signs; it does not duplicate repeated measures.
 - `desktop` and `regular` keep the established three-column layout: navigator, score, and detail.
 - `compact` uses a two-column logical-landscape layout. The navigator remains on the left and the score receives the remaining width; the former portrait stack is not used.
 - In `compact`, the detail panel collapses to a bottom-right 50 px summary control. Opening it overlays the score area within an 8 px inset and provides its own vertical scroll. Closing it restores the score without changing selection.
@@ -94,6 +97,7 @@ Analysis mode uses its dedicated chunked, vertically scrolling score renderer bu
 
 Performance mode continues to use the shared horizontal `ScoreViewer` and adds interpretation overlays and a fixed playback dock.
 
+- Performance uses the same display-only unfolded score as practice. Tempo, dynamics, articulation, pedal, selection, and playback cursors use unfolded timeline ticks so separate repeat occurrences never overlap or draw backward.
 - `compact` and `regular` reserve 104 px for the playback dock. Its context, transport, and progress rows remain visible and do not overlap the score.
 - Performance menus and summary text are bounded by logical long-edge dimensions. The compact performance selector keeps its visible label because the current interpretation cannot be inferred from its icon.
 - Interpretation overlays use the shared score geometry. Mouse hover and keyboard arrow/Home/End browsing remain supported.

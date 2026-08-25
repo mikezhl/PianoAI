@@ -4,6 +4,10 @@ import JSZip from "jszip";
 import { JSDOM } from "jsdom";
 import { parseMusicXml } from "../../src/lib/musicXml";
 import type { ScoreData } from "../../src/types";
+import {
+  fallbackMusicXmlRootPath,
+  musicXmlContainerRootPath,
+} from "../musicxml-container";
 
 export async function loadCanonicalScore(filePath: string): Promise<ScoreData> {
   const fileName = path.basename(filePath);
@@ -12,9 +16,11 @@ export async function loadCanonicalScore(filePath: string): Promise<ScoreData> {
     const archive = await JSZip.loadAsync(readFileSync(filePath));
     const container = archive.file("META-INF/container.xml");
     const containerXml = container ? await container.async("string") : "";
-    const rootPath = /full-path=["']([^"']+)["']/.exec(containerXml)?.[1]
-      ?? Object.keys(archive.files).find((entry) =>
-        entry.toLowerCase().endsWith(".xml") && entry.toLowerCase() !== "meta-inf/container.xml");
+    const rootPath = musicXmlContainerRootPath(containerXml)
+      ?? fallbackMusicXmlRootPath(Object.entries(archive.files).map(([entryPath, entry]) => ({
+        path: entryPath,
+        isDirectory: entry.dir,
+      })));
     if (!rootPath || !archive.file(rootPath)) throw new Error(`MXL score XML missing: ${filePath}`);
     xml = await archive.file(rootPath)!.async("string");
   } else {

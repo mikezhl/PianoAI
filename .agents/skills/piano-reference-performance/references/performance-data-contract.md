@@ -31,10 +31,13 @@ source link or authorized local audio
 
 Canonical score bytes own pitch, order, notation, and structural coordinates. Transcription owns acoustic candidates, not score truth. Never silently promote weak model output into an automatically validated dimension, and never add user practice assessment, personal audio, or MIDI performance fields to the reference interpretation schema.
 
+The performance UI may render a display-only unfolded score. Every duplicated display note retains its canonical `ScoreNoteRef` and `playbackOccurrence`; tempo, note expression, pedal, selection, and cursor geometry use unfolded timeline ticks. The unfolded display is not a new score revision and is never stored in performance records.
+
 ## Identity chain
 
 - `scoreId + sourceHash` identifies the exact canonical notation source.
 - `interpretationId` identifies one performer and recording source.
+- The published reference catalog contains at most one `interpretationId` for each `scoreId + performerId`. A different recording must replace the prior catalog entry explicitly; it never inherits the prior recording's audio, evaluation, interpretation, or rendered-audio identity.
 - `audio.sha256` identifies the original local audio bytes.
 - `audio.objectKey` is content-addressed from the lowercase audio SHA-256 plus extension.
 - `generation.evaluationId` equals `interpretationId`.
