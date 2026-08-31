@@ -209,6 +209,12 @@ function getHand(note: Element, midi: number, hasExplicitStaff: boolean): Hand {
   return hasExplicitStaff ? "right" : midi < 60 ? "left" : "right";
 }
 
+function defaultClefLine(sign: string): number {
+  if (sign === "F") return 4;
+  if (sign === "C") return 3;
+  return 2;
+}
+
 interface MeasureTiming {
   durationTicks: number;
   timeSignature: {
@@ -575,6 +581,7 @@ export function parseMusicXml(xml: string, fileName: string): ScoreData {
   const measureDurations: number[] = [];
   const measureStarts: number[] = [];
   const measureTimeSignatures: ScoreData["measureTimeSignatures"] = [];
+  const clefEvents: NonNullable<ScoreData["clefEvents"]> = [];
   const forwardRepeatMeasures = new Set<number>();
   const backwardRepeatMeasures = new Set<number>();
   let explicitStaffCount = 0;
@@ -632,6 +639,24 @@ export function parseMusicXml(xml: string, fileName: string): ScoreData {
           cursor += forwardDuration;
           maxCursor = Math.max(maxCursor, cursor);
           hasTimedContent = hasTimedContent || forwardDuration > 0;
+          continue;
+        }
+
+        if (child.localName === "attributes") {
+          const startTick = durationToTicks(cursor, divisions);
+          for (const clef of directChildren(child, "clef")) {
+            const sign = childText(clef, "sign");
+            if (!sign) continue;
+            clefEvents.push({
+              partId,
+              staff: Math.max(1, Math.trunc(getNumericAttribute(clef, "number") ?? 1)),
+              measureIndex,
+              startTick,
+              sign,
+              line: Math.max(1, Math.trunc(numberText(clef, "line", defaultClefLine(sign)))),
+              octaveChange: Math.trunc(numberText(clef, "clef-octave-change", 0)),
+            });
+          }
           continue;
         }
 
@@ -843,6 +868,7 @@ export function parseMusicXml(xml: string, fileName: string): ScoreData {
     measureStarts,
     measureDurations,
     measureTimeSignatures,
+    clefEvents,
     totalTicks,
     measurePlaybackOrder,
     timelineTotalTicks: timelineStartTick,

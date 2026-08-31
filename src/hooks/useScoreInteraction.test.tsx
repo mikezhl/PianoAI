@@ -71,7 +71,9 @@ function Harness({ keyboardEnabled }: { keyboardEnabled: boolean }) {
   return (
     <div>
       <button type="button" onClick={() => interaction.handleGroupSelect("r1", false)}>选择 r1</button>
-      <output data-selected={interaction.selectedIds.join(",")} />
+      <button type="button" onClick={() => interaction.handleGroupSelect("r0", false)}>选择 r0</button>
+      <button type="button" onClick={() => interaction.handleGroupSelect("r2", true)}>扩展到 r2</button>
+      <output data-selected={interaction.selectedIds.join(",")} data-loop-index={selection.loopIndex} />
     </div>
   );
 }
@@ -102,6 +104,28 @@ describe("useScoreInteraction", () => {
     await act(async () => root.render(<Harness keyboardEnabled={false} />));
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
     expect(container.querySelector("output")?.getAttribute("data-selected")).toBe("");
+    await act(async () => root.unmount());
+  });
+
+  it("cycles arrow-key navigation within a range and previews the target group", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(<Harness keyboardEnabled />));
+    const buttons = container.querySelectorAll("button");
+    await act(async () => (buttons[1] as HTMLButtonElement).click());
+    await act(async () => (buttons[2] as HTMLButtonElement).click());
+    audioMocks.playGroups.mockClear();
+
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" })));
+    const output = container.querySelector("output");
+    expect(output?.getAttribute("data-selected")).toBe("r0,r1,r2");
+    expect(output?.getAttribute("data-loop-index")).toBe("2");
+    expect(audioMocks.playGroups).toHaveBeenLastCalledWith([score.noteGroups[2]], "4n", 92);
+
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
+    expect(output?.getAttribute("data-selected")).toBe("r0,r1,r2");
+    expect(output?.getAttribute("data-loop-index")).toBe("0");
+    expect(audioMocks.playGroups).toHaveBeenLastCalledWith([score.noteGroups[0]], "4n", 92);
     await act(async () => root.unmount());
   });
 });

@@ -69,6 +69,16 @@ export interface TimeSignature {
   beatType: number;
 }
 
+export interface ScoreClefEvent {
+  partId: string;
+  staff: number;
+  measureIndex: number;
+  startTick: number;
+  sign: string;
+  line: number;
+  octaveChange: number;
+}
+
 export interface MeasurePlaybackOccurrence {
   measureIndex: number;
   playbackOccurrence: number;
@@ -85,6 +95,7 @@ export interface ScoreData {
   measureStarts: number[];
   measureDurations: number[];
   measureTimeSignatures: TimeSignature[];
+  clefEvents?: ScoreClefEvent[];
   totalTicks: number;
   measurePlaybackOrder?: MeasurePlaybackOccurrence[];
   timelineTotalTicks?: number;

@@ -4,6 +4,7 @@ import {
   buildLoopSteps,
   buildScorePlaybackSteps,
   getSelectedIds,
+  moveSelectedGroup,
   selectBoxGroups,
   selectGroup,
   setSelectionBoundary,
@@ -128,6 +129,18 @@ describe("practice selection", () => {
       { timelineTick: 2400, writtenTick: 480, playbackOccurrence: 1, groups: ["r1", "l1"] },
       { timelineTick: 2880, writtenTick: 960, playbackOccurrence: 1, groups: ["r2"] },
     ]);
+  });
+
+  it("moves within a selected range and wraps without replacing the range", () => {
+    const selection = selectBoxGroups(score, ["r0", "r2"]);
+
+    const previous = moveSelectedGroup(score, selection, -1, score.noteGroups[0]);
+    const wrappedNext = moveSelectedGroup(score, previous, 1, score.noteGroups[0]);
+
+    expect(previous.range).toEqual(selection.range);
+    expect(previous.loopIndex).toBe(2);
+    expect(getSelectedIds(score, previous)).toEqual(["r0", "r1", "r2"]);
+    expect(wrappedNext).toEqual(selection);
   });
 
   it("returns an empty selection for an empty box selection", () => {

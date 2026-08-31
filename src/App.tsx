@@ -277,6 +277,7 @@ export default function App() {
     navigationFallbackGroup: activeGroups[0] ?? null,
     playbackBpm,
     keyboardEnabled: !askAiDialogOpen && (appMode === "practice" || appMode === "performance"),
+    navigationPreviewEnabled: !isPlaying,
   });
   const waitingGroups = useMemo(
     () => activeGroups.filter((group) => handEnabled(group, followLeft, followRight)),

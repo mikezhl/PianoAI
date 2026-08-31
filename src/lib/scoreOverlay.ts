@@ -921,6 +921,7 @@ export function buildScoreOverlayLayout(
   const svgTargets = new Map<string, Element[]>();
 
   renderedMeasureLists.forEach((measureList, fallbackMeasureIndex) => {
+    const allowCrossHandFallback = measureList.length === 1;
     measureList.forEach((measure, staffIndex) => {
       if (!measure) {
         return;
@@ -948,7 +949,7 @@ export function buildScoreOverlayLayout(
         const anyHandGroups = groupsByAnyHand.get(anyHandGroupKey(measureIndex, startTick)) ?? [];
         const group =
           exactGroup ??
-          (anyHandGroups.length === 1 ? anyHandGroups[0] : anyHandGroups.find((candidate) => candidate.hand === hand));
+          (allowCrossHandFallback && anyHandGroups.length === 1 ? anyHandGroups[0] : undefined);
         if (!group) {
           continue;
         }

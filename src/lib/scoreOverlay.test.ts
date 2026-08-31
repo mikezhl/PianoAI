@@ -417,6 +417,111 @@ describe("buildScoreOverlayLayout incremental boundary", () => {
     expect(result.scoreFrame).toEqual({ top: 154, height: 272 });
   });
 
+  it("does not bind an unmatched tied continuation to the other staff's only group", () => {
+    const host = document.createElement("div");
+    const overlay = document.createElement("div");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    host.appendChild(svg);
+    mockRect(host, { left: 0, top: 0, width: 300, height: 240 });
+    mockRect(overlay, { left: 0, top: 0, width: 300, height: 240 });
+    mockRect(svg, { left: 0, top: 0, width: 220, height: 220 });
+    const upperMeasure = appendStaff(svg, [40, 50, 60, 70, 80], 0, 200);
+    const lowerMeasure = appendStaff(svg, [140, 150, 160, 170, 180], 0, 200);
+
+    const renderedNote = (measure: Element, top: number) => {
+      const note = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const notehead = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      notehead.classList.add("vf-notehead");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      mockRect(path, { left: 90, top, width: 12, height: 10 });
+      notehead.appendChild(path);
+      note.appendChild(notehead);
+      measure.appendChild(note);
+      return note;
+    };
+    const upperTieStop = renderedNote(upperMeasure, 55);
+    const lowerAttack = renderedNote(lowerMeasure, 155);
+    const entry = (note: Element) => ({
+      relInMeasureTimestamp: { RealValue: 0 },
+      graphicalVoiceEntries: [{ notes: [{ getVFNoteSVG: () => note }] }],
+    });
+    const graphicalMeasure = (staffEntries: unknown[]) => ({
+      parentSourceMeasure: { measureListIndex: 0, WasRendered: true },
+      staffEntries,
+    });
+    const score: ScoreData = {
+      title: "tied continuation",
+      xml: "",
+      noteGroups: [
+        { id: "left", hand: "left", measureIndex: 0, startTick: 0, absoluteTick: 0, durationTicks: 480, notes: [], playbackEvents: [] },
+      ],
+      measureStarts: [0],
+      measureDurations: [480],
+      measureTimeSignatures: [{ beats: 4, beatType: 4 }],
+      totalTicks: 480,
+      canSeparateHands: true,
+      hasLeftHand: true,
+      hasRightHand: true,
+    };
+
+    const result = buildScoreOverlayLayout(host, overlay, svg, {
+      GraphicSheet: {
+        MeasureList: [[graphicalMeasure([entry(upperTieStop)]), graphicalMeasure([entry(lowerAttack)])]],
+      },
+    }, score, 240, 0);
+
+    expect(result.svgTargets.get("left")).toEqual([lowerAttack]);
+    expect(result.svgTargets.get("left")).not.toContain(upperTieStop);
+    expect(result.layouts[0].glyphY).toBe(155);
+  });
+
+  it("keeps the cross-hand fallback for a genuinely single-staff score", () => {
+    const host = document.createElement("div");
+    const overlay = document.createElement("div");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    host.appendChild(svg);
+    mockRect(host, { left: 0, top: 0, width: 300, height: 140 });
+    mockRect(overlay, { left: 0, top: 0, width: 300, height: 140 });
+    mockRect(svg, { left: 0, top: 0, width: 220, height: 120 });
+    const measure = appendStaff(svg, [40, 50, 60, 70, 80], 0, 200);
+    const note = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const notehead = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    notehead.classList.add("vf-notehead");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    mockRect(path, { left: 90, top: 55, width: 12, height: 10 });
+    notehead.appendChild(path);
+    note.appendChild(notehead);
+    measure.appendChild(note);
+    const score: ScoreData = {
+      title: "single staff",
+      xml: "",
+      noteGroups: [
+        { id: "left", hand: "left", measureIndex: 0, startTick: 0, absoluteTick: 0, durationTicks: 480, notes: [], playbackEvents: [] },
+      ],
+      measureStarts: [0],
+      measureDurations: [480],
+      measureTimeSignatures: [{ beats: 4, beatType: 4 }],
+      totalTicks: 480,
+      canSeparateHands: false,
+      hasLeftHand: true,
+      hasRightHand: false,
+    };
+    const entry = {
+      relInMeasureTimestamp: { RealValue: 0 },
+      graphicalVoiceEntries: [{ notes: [{ getVFNoteSVG: () => note }] }],
+    };
+    const graphicalMeasure = {
+      parentSourceMeasure: { measureListIndex: 0, WasRendered: true },
+      staffEntries: [entry],
+    };
+
+    const result = buildScoreOverlayLayout(host, overlay, svg, {
+      GraphicSheet: { MeasureList: [[graphicalMeasure]] },
+    }, score, 140, 0);
+
+    expect(result.svgTargets.get("left")).toEqual([note]);
+  });
+
   it("maps measures from every incrementally appended staff-line batch", () => {
     const host = document.createElement("div");
     const overlay = document.createElement("div");

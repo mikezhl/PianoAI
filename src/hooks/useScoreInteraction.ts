@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { ScoreRange } from "../analysis/types";
 import { cancelScheduledPlayback, playGroups } from "../lib/audio";
 import {
+  buildLoopSteps,
   getSelectedGroups,
   getSelectedIds,
   moveSelectedGroup,
@@ -21,6 +22,7 @@ interface UseScoreInteractionOptions {
   navigationFallbackGroup: NoteGroup | null;
   playbackBpm: number;
   keyboardEnabled: boolean;
+  navigationPreviewEnabled?: boolean;
 }
 
 export default function useScoreInteraction({
@@ -30,13 +32,14 @@ export default function useScoreInteraction({
   navigationFallbackGroup,
   playbackBpm,
   keyboardEnabled,
+  navigationPreviewEnabled = true,
 }: UseScoreInteractionOptions) {
   const selectedIds = useMemo(() => (score ? getSelectedIds(score, selection) : []), [score, selection]);
   const selectedGroups = useMemo(() => (score ? getSelectedGroups(score, selection) : []), [score, selection]);
   const hasMultiSelection = selectedIds.length > 1;
 
-  const previewGroup = useCallback((group: NoteGroup | undefined) => {
-    if (group) void playGroups([group], "4n", playbackBpm);
+  const previewGroups = useCallback((groups: NoteGroup[]) => {
+    if (groups.length > 0) void playGroups(groups, "4n", playbackBpm);
   }, [playbackBpm]);
 
   const handleGroupSelect = useCallback((groupId: string, extend: boolean) => {
@@ -44,8 +47,9 @@ export default function useScoreInteraction({
     if (!hasMultiSelection || extend) {
       setSelection((current) => selectGroup(score, current, groupId, extend));
     }
-    previewGroup(score.noteGroups.find((group) => group.id === groupId));
-  }, [hasMultiSelection, previewGroup, score, setSelection]);
+    const group = score.noteGroups.find((candidate) => candidate.id === groupId);
+    previewGroups(group ? [group] : []);
+  }, [hasMultiSelection, previewGroups, score, setSelection]);
 
   const handleClearSelection = useCallback(() => {
     if (!hasMultiSelection) {
@@ -102,8 +106,25 @@ export default function useScoreInteraction({
     const moved = nextSelectedIds.length !== selectedIds.length
       || nextSelectedIds.some((id, index) => id !== selectedIds[index]);
     setSelection(nextSelection);
-    if (moved) previewGroup(score.noteGroups.find((group) => group.id === nextSelectedIds[0]));
-  }, [navigationFallbackGroup, previewGroup, score, selectedIds, selection, setSelection]);
+    if (!navigationPreviewEnabled) return;
+
+    if (nextSelectedIds.length > 1) {
+      const steps = buildLoopSteps(score, nextSelection);
+      const targetStep = steps[nextSelection.loopIndex % steps.length];
+      previewGroups(targetStep?.groups ?? []);
+    } else if (moved) {
+      const group = score.noteGroups.find((candidate) => candidate.id === nextSelectedIds[0]);
+      previewGroups(group ? [group] : []);
+    }
+  }, [
+    navigationFallbackGroup,
+    navigationPreviewEnabled,
+    previewGroups,
+    score,
+    selectedIds,
+    selection,
+    setSelection,
+  ]);
 
   useEffect(() => {
     if (!keyboardEnabled) return;

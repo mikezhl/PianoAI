@@ -24,6 +24,23 @@ describe("parseMusicXml", () => {
       expectedPitches: [77, 79],
     });
     expect(ornaments.find((note) => note.measureIndex === 26)?.ornament?.expectedPitches).toEqual([74, 75, 77]);
+    expect(score.noteGroups
+      .filter((group) => group.measureIndex === 26 && group.startTick === 720)
+      .map((group) => group.hand)).toEqual(["left"]);
+    expect(score.noteGroups
+      .find((group) => group.measureIndex === 26 && group.hand === "right" && group.startTick === 0)
+      ?.durationTicks).toBe(840);
+    expect(score.clefEvents?.filter((event) => event.staff === 2).map((event) => ({
+      measureIndex: event.measureIndex,
+      startTick: event.startTick,
+      sign: event.sign,
+    }))).toEqual([
+      { measureIndex: 0, startTick: 0, sign: "F" },
+      { measureIndex: 32, startTick: 1080, sign: "G" },
+      { measureIndex: 34, startTick: 0, sign: "F" },
+      { measureIndex: 35, startTick: 720, sign: "G" },
+      { measureIndex: 35, startTick: 1440, sign: "F" },
+    ]);
   });
 
   it("groups chords and keeps backup/forward timing on separate staves", () => {
@@ -76,6 +93,37 @@ describe("parseMusicXml", () => {
     expect(parseMusicXml(xml, "timing.musicxml").noteGroups[0].notes[0].id).toBe(
       score.noteGroups[0].notes[0].id,
     );
+  });
+
+  it("records initial and mid-measure clef changes on their exact staff positions", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions><staves>2</staves>
+        <clef number="1"><sign>G</sign><line>2</line></clef>
+        <clef number="2"><sign>F</sign><line>4</line></clef>
+      </attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><staff>1</staff></note>
+      <backup><duration>2</duration></backup>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>1</duration><voice>5</voice><staff>2</staff></note>
+      <attributes>
+        <clef number="2"><sign>G</sign><line>2</line><clef-octave-change>1</clef-octave-change></clef>
+      </attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>5</voice><staff>2</staff></note>
+    </measure>
+  </part>
+</score-partwise>`;
+
+    const score = parseMusicXml(xml, "clefs.musicxml");
+
+    expect(score.clefEvents).toEqual([
+      { partId: "P1", staff: 1, measureIndex: 0, startTick: 0, sign: "G", line: 2, octaveChange: 0 },
+      { partId: "P1", staff: 2, measureIndex: 0, startTick: 0, sign: "F", line: 4, octaveChange: 0 },
+      { partId: "P1", staff: 2, measureIndex: 0, startTick: 480, sign: "G", line: 2, octaveChange: 1 },
+    ]);
   });
 
   it("keeps tied notes as one practice group with the combined duration", () => {

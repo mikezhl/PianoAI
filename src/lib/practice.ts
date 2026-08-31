@@ -197,6 +197,19 @@ export function moveSelectedGroup(
     });
   }
 
+  if (selected.length > 1) {
+    const steps = buildLoopSteps(score, current);
+    if (steps.length === 0) {
+      return current;
+    }
+
+    const currentIndex = ((current.loopIndex % steps.length) + steps.length) % steps.length;
+    return {
+      ...current,
+      loopIndex: (currentIndex + direction + steps.length) % steps.length,
+    };
+  }
+
   const anchor = direction > 0 ? selected[selected.length - 1] : selected[0];
   const ordered = score.noteGroups.filter((group) => group.hand === anchor.hand);
   const anchorIndex = ordered.findIndex((group) => group.id === anchor.id);
