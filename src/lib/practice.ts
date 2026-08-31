@@ -58,6 +58,16 @@ export function handEnabled(group: NoteGroup, followLeft: boolean, followRight: 
   return group.hand === "left" ? followLeft : followRight;
 }
 
+export function shouldShowPracticePositionCursor(
+  isPlaying: boolean,
+  selectedGroupPlaybackTick: number | null,
+  playbackPositionTick: number,
+): boolean {
+  return isPlaying
+    || selectedGroupPlaybackTick == null
+    || selectedGroupPlaybackTick !== playbackPositionTick;
+}
+
 function sortGroupsByScore(score: ScoreData, ids: string[]): NoteGroup[] {
   const idSet = new Set(ids);
   return score.noteGroups.filter((group) => idSet.has(group.id));

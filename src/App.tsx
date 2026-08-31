@@ -33,6 +33,7 @@ import {
   buildScorePlaybackSteps,
   getGroupMidis,
   handEnabled,
+  shouldShowPracticePositionCursor,
 } from "./lib/practice";
 import {
   clampPlaybackBpm,
@@ -159,8 +160,10 @@ export default function App() {
   const [importError, setImportError] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isScorePlaybackStarting, setIsScorePlaybackStarting] = useState(false);
-  const [scorePlaybackSeeked, setScorePlaybackSeeked] = useState(false);
+  const [scorePlaybackPositionDetached, setScorePlaybackPositionDetached] = useState(false);
   const [scorePlaybackPositionTickOverride, setScorePlaybackPositionTickOverride] = useState<number | null>(null);
+  const scorePlaybackActiveRef = useRef(isPlaying);
+  scorePlaybackActiveRef.current = isPlaying;
   const [followLeft, setFollowLeft] = useState(false);
   const [followRight, setFollowRight] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -242,7 +245,7 @@ export default function App() {
     setImportError(null);
     setIsPlaying(false);
     setIsScorePlaybackStarting(false);
-    setScorePlaybackSeeked(false);
+    setScorePlaybackPositionDetached(false);
     setScorePlaybackPositionTickOverride(null);
     setCurrentStepIndex(0);
     setSelection({ range: null, loopIndex: 0 });
@@ -311,9 +314,19 @@ export default function App() {
   const hoveredGroup = playbackScore?.noteGroups.find((group) => group.id === hoveredGroupId) ?? null;
   const usesLoopPlayback = selectedGroups.length > 1 && loopSteps.length > 0;
   const practicePositionTick = loopTargetStep?.tick
-    ?? (!isPlaying && selectedStartPlaybackTick != null && !scorePlaybackSeeked
+    ?? (!isPlaying && selectedStartPlaybackTick != null && !scorePlaybackPositionDetached
       ? selectedStartPlaybackTick
       : scorePlaybackPositionTickOverride ?? activePlaybackTick);
+  const showPracticePositionCursor = shouldShowPracticePositionCursor(
+    isPlaying,
+    selectedStartPlaybackTick,
+    practicePositionTick,
+  );
+  const practiceCursorGroups = loopTargetGroups.length > 0
+    ? loopTargetGroups
+    : activeGroups.length > 0
+      ? activeGroups
+      : scorePlaybackSteps.at(-1)?.groups ?? [];
   const scorePlaybackStartTick = usesLoopPlayback
     ? loopSteps[0].tick
     : 0;
@@ -339,7 +352,11 @@ export default function App() {
   const [scoreZoomPanelOpen, setScoreZoomPanelOpen] = useState(false);
 
   useEffect(() => {
-    setScorePlaybackSeeked(false);
+    if (scorePlaybackActiveRef.current) {
+      setScorePlaybackPositionDetached(true);
+      return;
+    }
+    setScorePlaybackPositionDetached(false);
     setScorePlaybackPositionTickOverride(null);
   }, [selection.range?.endTick, selection.range?.hands, selection.range?.startTick]);
 
@@ -470,6 +487,7 @@ export default function App() {
       return;
     }
 
+    setScorePlaybackPositionDetached(true);
     setScorePlaybackPositionTickOverride(null);
     setCurrentStepIndex((current) => {
       if (current >= scorePlaybackSteps.length - 1) {
@@ -509,7 +527,7 @@ export default function App() {
     const nextIndex = ratio >= 1 ? scorePlaybackSteps.length : Math.max(0, low - 1);
     setCurrentStepIndex(nextIndex);
     setScorePlaybackPositionTickOverride(targetTick);
-    setScorePlaybackSeeked(ratio < 1);
+    setScorePlaybackPositionDetached(true);
     setIsPlaying(startPlayback);
   }, [
     loopSteps,
@@ -795,7 +813,7 @@ export default function App() {
 
     const nextIndex = currentStepIndex >= scorePlaybackSteps.length
       ? 0
-      : !scorePlaybackSeeked && selectedStartGroup
+      : !scorePlaybackPositionDetached && selectedStartGroup
         ? Math.max(0, scorePlaybackSteps.findIndex((step) =>
           step.groups.some((group) => group.id === selectedStartGroup.id)))
         : currentStepIndex;
@@ -808,8 +826,7 @@ export default function App() {
       setIsScorePlaybackStarting(false);
       if (!ready) return;
       setCurrentStepIndex(nextIndex);
-      if (!scorePlaybackSeeked) setScorePlaybackPositionTickOverride(null);
-      setScorePlaybackSeeked(false);
+      if (!scorePlaybackPositionDetached) setScorePlaybackPositionTickOverride(null);
       setIsPlaying(true);
     });
   }
@@ -1012,7 +1029,9 @@ export default function App() {
               onScoreZoomLimitChange={handleScoreZoomLimitChange}
               allowBoxSelect={viewportProfile.allowBoxSelect}
               activeGroups={scoreActiveGroups}
+              cursorGroups={practiceCursorGroups}
               followActive={isPlaying}
+              showActiveCursor={showPracticePositionCursor}
               selectedIds={selectedIds}
               hoveredId={hoveredGroupId}
               loopGroupIds={loopGroupIds}

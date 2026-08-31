@@ -35,6 +35,7 @@ interface ScoreViewerProps {
   onScoreZoomLimitChange: (maxZoom: number) => void;
   allowBoxSelect: boolean;
   activeGroups: NoteGroup[];
+  cursorGroups?: NoteGroup[];
   followActive: boolean;
   showActiveCursor?: boolean;
   performanceOverlay?: PerformanceScoreOverlayConfig | null;
@@ -237,6 +238,7 @@ function ScoreViewer({
   onScoreZoomLimitChange,
   allowBoxSelect,
   activeGroups,
+  cursorGroups = activeGroups,
   followActive,
   showActiveCursor = followActive,
   performanceOverlay = null,
@@ -444,11 +446,11 @@ function ScoreViewer({
 
   const progressX = useMemo(() => {
     return medianNumber(
-      activeGroups
+      cursorGroups
         .map((group) => layoutById.get(group.id)?.timeX)
         .filter((x): x is number => x != null),
     );
-  }, [activeGroups, layoutById]);
+  }, [cursorGroups, layoutById]);
   const activeMeasureIndex = activeGroups[0]?.measureIndex ?? null;
   const activeMeasureX = useMemo(() => {
     if (activeMeasureIndex == null) {
@@ -1295,7 +1297,7 @@ function ScoreViewer({
             onPointerCancel={handlePointerCancel}
             onPointerLeave={clearHoveredGroup}
           >
-            {score && scoreLayoutReady && showActiveCursor && activeGroups.length > 0 && progressX != null ? (
+            {score && scoreLayoutReady && showActiveCursor && cursorGroups.length > 0 && progressX != null ? (
               <div
                 className="progress-line"
                 style={{ left: progressX, top: scoreFrame.top, height: scoreFrame.height }}

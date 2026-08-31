@@ -9,6 +9,7 @@ import {
   selectGroup,
   setSelectionBoundary,
   setSelectionHands,
+  shouldShowPracticePositionCursor,
 } from "./practice";
 
 function note(id: string, midi: number, hand: Hand, tick: number): ParsedNote {
@@ -145,5 +146,20 @@ describe("practice selection", () => {
 
   it("returns an empty selection for an empty box selection", () => {
     expect(selectBoxGroups(score, [])).toEqual({ range: null, loopIndex: 0 });
+  });
+});
+
+describe("practice position cursor", () => {
+  it("keeps the cursor visible during playback", () => {
+    expect(shouldShowPracticePositionCursor(true, 480, 480)).toBe(true);
+  });
+
+  it("uses a paused single-note selection as the position marker", () => {
+    expect(shouldShowPracticePositionCursor(false, 480, 480)).toBe(false);
+  });
+
+  it("shows the paused cursor when playback has moved beyond the selection", () => {
+    expect(shouldShowPracticePositionCursor(false, 480, 960)).toBe(true);
+    expect(shouldShowPracticePositionCursor(false, null, 960)).toBe(true);
   });
 });
