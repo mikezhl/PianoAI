@@ -6,6 +6,7 @@ import type {
   ScoreAnalysisMetadata,
 } from "../../analysis/types";
 import { formatScoreRange } from "../../lib/analysis/coordinates";
+import ControlHint from "../ControlHint";
 
 interface AnalysisNavigatorProps {
   analysis: ScoreAnalysis | null;
@@ -84,7 +85,6 @@ export default function AnalysisNavigator({
               onClick={() => onTabChange(definition.id)}
               role="tab"
               aria-selected={tab === definition.id}
-              title={definition.label}
             >
               <Icon size={17} aria-hidden="true" />
               <span>{definition.label}</span>
@@ -127,19 +127,25 @@ export default function AnalysisNavigator({
                 {preview ? <span className="analysis-list-summary">{preview}</span> : null}
               </button>
               {canPlay ? (
-                <button
-                  type="button"
-                  className={`analysis-list-play ${isPlaying ? "playing" : ""}`}
-                  onClick={() => onTogglePlay(item.id)}
-                  aria-label={`${isPlaying ? "停止" : "播放"}${item.label}`}
-                  title={item.kind === "section"
-                    ? "播放段落"
-                    : item.kind === "motif"
-                      ? "播放动机"
-                      : "仅播放左手"}
+                <ControlHint
+                  title={isPlaying
+                    ? "停止播放"
+                    : item.kind === "section"
+                      ? "播放段落"
+                      : item.kind === "motif"
+                        ? "播放动机"
+                        : "仅播放左手"}
+                  placement="top-end"
                 >
-                  {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-                </button>
+                  <button
+                    type="button"
+                    className={`analysis-list-play ${isPlaying ? "playing" : ""}`}
+                    onClick={() => onTogglePlay(item.id)}
+                    aria-label={`${isPlaying ? "停止" : "播放"}${item.label}`}
+                  >
+                    {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                  </button>
+                </ControlHint>
               ) : null}
             </div>
           );

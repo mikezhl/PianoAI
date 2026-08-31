@@ -170,7 +170,8 @@ describe("AnalysisChordKeyboard", () => {
     expect(container.querySelector('.piano-key[aria-label="G3"]')?.classList.contains("key-target")).toBe(true);
     expect((container.querySelector('button[aria-label="下一个和弦"]') as HTMLButtonElement).disabled).toBe(true);
     expect(container.querySelector(".analysis-chord-keyboard-position")).toBeNull();
-    expect(container.querySelector('[role="tooltip"]')).toBeNull();
+    expect(Array.from(container.querySelectorAll(".control-hint-title")).map((hint) => hint.textContent))
+      .toEqual(["上一个和弦", "收回左手和弦键盘", "下一个和弦"]);
     await act(async () => root.unmount());
   });
 });

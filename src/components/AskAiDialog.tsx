@@ -1,6 +1,7 @@
 import { Bot, Check, Copy, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import ControlHint from "./ControlHint";
 
 interface AskAiDialogProps {
   open: boolean;
@@ -146,26 +147,31 @@ export default function AskAiDialog({ open, prompt, onClose }: AskAiDialogProps)
                   ? "Copy failed"
                   : ""}
             </span>
-            <button
-              type="button"
-              className="ask-ai-dialog-action ask-ai-copy-button"
-              onClick={() => void copyPrompt()}
-              aria-label={copyState === "copied" ? "Prompt copied" : "Copy prompt"}
-              title={copyState === "copied" ? "Copied" : "Copy prompt"}
+            <ControlHint
+              title={copyState === "copied" ? "已复制提示词" : "复制提示词"}
+              placement="bottom-end"
             >
-              {copyState === "copied"
-                ? <Check size={18} aria-hidden="true" />
-                : <Copy size={18} aria-hidden="true" />}
-            </button>
-            <button
-              type="button"
-              className="ask-ai-dialog-action ask-ai-dialog-close"
-              onClick={onClose}
-              aria-label="Close Ask AI"
-              title="Close"
-            >
-              <X size={19} aria-hidden="true" />
-            </button>
+              <button
+                type="button"
+                className="ask-ai-dialog-action ask-ai-copy-button"
+                onClick={() => void copyPrompt()}
+                aria-label={copyState === "copied" ? "提示词已复制" : "复制提示词"}
+              >
+                {copyState === "copied"
+                  ? <Check size={18} aria-hidden="true" />
+                  : <Copy size={18} aria-hidden="true" />}
+              </button>
+            </ControlHint>
+            <ControlHint title="关闭" placement="bottom-end">
+              <button
+                type="button"
+                className="ask-ai-dialog-action ask-ai-dialog-close"
+                onClick={onClose}
+                aria-label="关闭 Ask AI"
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </ControlHint>
           </div>
         </div>
 

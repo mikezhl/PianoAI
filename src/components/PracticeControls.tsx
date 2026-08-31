@@ -79,16 +79,17 @@ export default function PracticeControls({
         </ControlHint>
       ) : null}
 
-      <button
-        type="button"
-        className="practice-play-button"
-        onClick={onTogglePlay}
-        disabled={playDisabled}
-        aria-label={playAriaLabel ?? (isPlaying ? "暂停" : "开始")}
-        title={playTitle}
-      >
-        {isPlaying ? <Pause size={25} fill="currentColor" /> : <Play size={25} fill="currentColor" />}
-      </button>
+      <ControlHint title={playTitle ?? (isPlaying ? "暂停" : "开始练习")} placement="top">
+        <button
+          type="button"
+          className="practice-play-button"
+          onClick={onTogglePlay}
+          disabled={playDisabled}
+          aria-label={playAriaLabel ?? (isPlaying ? "暂停" : "开始")}
+        >
+          {isPlaying ? <Pause size={25} fill="currentColor" /> : <Play size={25} fill="currentColor" />}
+        </button>
+      </ControlHint>
 
       {showStepControls ? (
         <ControlHint

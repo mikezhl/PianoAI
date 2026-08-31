@@ -23,6 +23,7 @@ import {
 import PerformanceScoreOverlay, {
   type PerformanceScoreOverlayConfig,
 } from "./performance/PerformanceScoreOverlay";
+import ControlHint from "./ControlHint";
 
 interface ScoreViewerProps {
   score: ScoreData | null;
@@ -1331,62 +1332,68 @@ function ScoreViewer({
 
             {!selectionBox && selectedResizeFrame ? (
               <>
-                <button
-                  type="button"
-                  className="selection-resize-handle selection-resize-handle-start"
-                  data-selection-resize-edge="start"
-                  style={{
-                    left: selectedResizeFrame.x,
-                    top: selectedResizeFrame.y,
-                    height: selectedResizeFrame.height,
-                  }}
-                  aria-label="拖拽左边界调整选区"
-                  title="拖拽左边界调整选区"
-                >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="selection-resize-handle selection-resize-handle-end"
-                  data-selection-resize-edge="end"
-                  style={{
-                    left: selectedResizeFrame.x + selectedResizeFrame.width,
-                    top: selectedResizeFrame.y,
-                    height: selectedResizeFrame.height,
-                  }}
-                  aria-label="拖拽右边界调整选区"
-                  title="拖拽右边界调整选区"
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
+                <ControlHint title="拖拽左边界调整选区" placement="top">
+                  <button
+                    type="button"
+                    className="selection-resize-handle selection-resize-handle-start"
+                    data-selection-resize-edge="start"
+                    style={{
+                      left: selectedResizeFrame.x,
+                      top: selectedResizeFrame.y,
+                      height: selectedResizeFrame.height,
+                    }}
+                    aria-label="拖拽左边界调整选区"
+                  >
+                    <ChevronLeft size={18} aria-hidden="true" />
+                  </button>
+                </ControlHint>
+                <ControlHint title="拖拽右边界调整选区" placement="top-end">
+                  <button
+                    type="button"
+                    className="selection-resize-handle selection-resize-handle-end"
+                    data-selection-resize-edge="end"
+                    style={{
+                      left: selectedResizeFrame.x + selectedResizeFrame.width,
+                      top: selectedResizeFrame.y,
+                      height: selectedResizeFrame.height,
+                    }}
+                    aria-label="拖拽右边界调整选区"
+                  >
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                </ControlHint>
               </>
             ) : null}
 
             {!selectionBox && selectionControls.map((action) => (
-              <button
-                type="button"
+              <ControlHint
                 key={action.key}
-                className={`selection-action-button ${action.align === "right" ? "selection-action-button-align-right" : ""}`}
-                style={{
-                  left: action.x,
-                  top: action.y,
-                }}
-                aria-label={action.label}
                 title={action.label}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  action.onClick();
-                }}
+                placement={action.align === "right" ? "top-end" : "top"}
               >
-                {action.icon === "up" ? (
-                  <ChevronUp size={18} aria-hidden="true" />
-                ) : action.icon === "down" ? (
-                  <ChevronDown size={18} aria-hidden="true" />
-                ) : (
-                  <X size={18} aria-hidden="true" />
-                )}
-              </button>
+                <button
+                  type="button"
+                  className={`selection-action-button ${action.align === "right" ? "selection-action-button-align-right" : ""}`}
+                  style={{
+                    left: action.x,
+                    top: action.y,
+                  }}
+                  aria-label={action.label}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    action.onClick();
+                  }}
+                >
+                  {action.icon === "up" ? (
+                    <ChevronUp size={18} aria-hidden="true" />
+                  ) : action.icon === "down" ? (
+                    <ChevronDown size={18} aria-hidden="true" />
+                  ) : (
+                    <X size={18} aria-hidden="true" />
+                  )}
+                </button>
+              </ControlHint>
             ))}
 
             {selectionBox ? (

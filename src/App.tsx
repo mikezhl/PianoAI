@@ -6,6 +6,7 @@ import PracticeControls from "./components/PracticeControls";
 import ScoreViewer from "./components/ScoreViewer";
 import TopBar from "./components/TopBar";
 import AskAiDialog from "./components/AskAiDialog";
+import ControlHint from "./components/ControlHint";
 import PerformanceWorkspace, {
   type PerformanceWorkspaceSessionState,
 } from "./components/performance/PerformanceWorkspace";
@@ -998,15 +999,16 @@ export default function App() {
             <strong>无法导入谱面</strong>
             <span>{importError}</span>
           </span>
-          <button
-            type="button"
-            className="notice-strip-dismiss"
-            onClick={() => setImportError(null)}
-            aria-label="关闭导入提示"
-            title="关闭"
-          >
-            <X size={17} aria-hidden="true" />
-          </button>
+          <ControlHint title="关闭导入提示" placement="bottom-end">
+            <button
+              type="button"
+              className="notice-strip-dismiss"
+              onClick={() => setImportError(null)}
+              aria-label="关闭导入提示"
+            >
+              <X size={17} aria-hidden="true" />
+            </button>
+          </ControlHint>
         </div>
       ) : null}
 

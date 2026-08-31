@@ -33,7 +33,7 @@ describe("AskAiDialog", () => {
     await act(async () => copyButton.click());
 
     expect(writeText).toHaveBeenCalledWith("Prompt with guide URL");
-    expect(copyButton.getAttribute("aria-label")).toBe("Prompt copied");
+    expect(copyButton.getAttribute("aria-label")).toBe("提示词已复制");
 
     await act(async () => root.unmount());
     container.remove();
@@ -108,7 +108,7 @@ describe("AskAiDialog", () => {
 
     expect(writeText).toHaveBeenCalledWith("Fallback prompt");
     expect(execCommand).toHaveBeenCalledWith("copy");
-    expect(copyButton.getAttribute("aria-label")).toBe("Prompt copied");
+    expect(copyButton.getAttribute("aria-label")).toBe("提示词已复制");
 
     await act(async () => root.unmount());
     container.remove();

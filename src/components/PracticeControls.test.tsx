@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import PracticeControls from "./PracticeControls";
 
 describe("PracticeControls", () => {
-  it("explains the four controls surrounding playback", () => {
+  it("explains every playback control", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToStaticMarkup(createElement(PracticeControls, {
       isPlaying: false,
@@ -14,7 +14,7 @@ describe("PracticeControls", () => {
     }));
 
     expect(Array.from(container.querySelectorAll(".control-hint-title")).map((hint) => hint.textContent))
-      .toEqual(["左手跟弹", "上一个音", "下一个音", "右手跟弹"]);
+      .toEqual(["左手跟弹", "上一个音", "开始练习", "下一个音", "右手跟弹"]);
     const handButtons = container.querySelectorAll<HTMLButtonElement>(".practice-hand-button");
     expect(handButtons[0]?.getAttribute("aria-label")).toBe("左手");
     expect(handButtons[1]?.getAttribute("aria-label")).toBe("右手");

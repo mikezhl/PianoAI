@@ -177,6 +177,11 @@ button:focus-visible {
   transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 180ms;
 }
 
+.control-hint-popover.compact {
+  width: max-content;
+  padding: 7px 9px;
+}
+
 .control-hint-popover[data-placement="top"],
 .control-hint-popover[data-placement="top-start"],
 .control-hint-popover[data-placement="top-end"] {
@@ -246,25 +251,11 @@ button:focus-visible {
   left: 16px;
 }
 
-.control-hint-trigger:hover > .control-hint-popover,
-.control-hint-trigger:focus > .control-hint-popover,
-.control-hint-trigger:focus-visible > .control-hint-popover,
-.control-hint-trigger:focus-within > .control-hint-popover {
+.control-hint-trigger.control-hint-visible > .control-hint-popover {
   opacity: 1;
   transform: translateY(0);
   visibility: visible;
-  transition-delay: 180ms, 180ms, 0s;
-}
-
-.control-hint-trigger:focus > .control-hint-popover,
-.control-hint-trigger:focus-visible > .control-hint-popover,
-.control-hint-trigger:focus-within > .control-hint-popover {
   transition-delay: 0s;
-}
-
-.control-hint-trigger.control-hint-suppressed > .control-hint-popover {
-  opacity: 0;
-  visibility: hidden;
 }
 
 .control-hint-heading {

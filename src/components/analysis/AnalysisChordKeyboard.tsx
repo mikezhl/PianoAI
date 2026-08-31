@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { AnalysisViewItem, ScoreRange } from "../../analysis/types";
 import { scoreRangeToTickBounds } from "../../lib/scoreIdentity";
 import type { NoteGroup, ScoreData } from "../../types";
+import ControlHint from "../ControlHint";
 import PianoKeyboard from "../PianoKeyboard";
 
 interface AnalysisChordKeyboardProps {
@@ -59,14 +60,16 @@ export default function AnalysisChordKeyboard({
     return (
       <div className="analysis-chord-keyboard-dock collapsed">
         <div className="practice-controls analysis-chord-keyboard-controls" aria-label="左手和弦键盘控制">
-          <button
-            type="button"
-            className="practice-play-button analysis-chord-keyboard-toggle"
-            onClick={onToggle}
-            aria-label="展开左手和弦键盘"
-          >
-            <ChevronUp size={25} aria-hidden="true" />
-          </button>
+          <ControlHint title="展开左手和弦键盘" placement="top">
+            <button
+              type="button"
+              className="practice-play-button analysis-chord-keyboard-toggle"
+              onClick={onToggle}
+              aria-label="展开左手和弦键盘"
+            >
+              <ChevronUp size={25} aria-hidden="true" />
+            </button>
+          </ControlHint>
         </div>
       </div>
     );
@@ -75,32 +78,38 @@ export default function AnalysisChordKeyboard({
   return (
     <div className="analysis-chord-keyboard-dock expanded">
       <div className="practice-controls analysis-chord-keyboard-controls" aria-label="左手和弦键盘控制">
-        <button
-          type="button"
-          className="practice-step-button"
-          onClick={() => onSelectStep(selectedIndex - 1)}
-          disabled={selectedIndex === 0}
-          aria-label="上一个和弦"
-        >
-          <ChevronLeft size={21} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="practice-play-button analysis-chord-keyboard-toggle"
-          onClick={onToggle}
-          aria-label="收回左手和弦键盘"
-        >
-          <ChevronDown size={25} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="practice-step-button"
-          onClick={() => onSelectStep(selectedIndex + 1)}
-          disabled={selectedIndex === groups.length - 1}
-          aria-label="下一个和弦"
-        >
-          <ChevronRight size={21} aria-hidden="true" />
-        </button>
+        <ControlHint title="上一个和弦" placement="top">
+          <button
+            type="button"
+            className="practice-step-button"
+            onClick={() => onSelectStep(selectedIndex - 1)}
+            disabled={selectedIndex === 0}
+            aria-label="上一个和弦"
+          >
+            <ChevronLeft size={21} aria-hidden="true" />
+          </button>
+        </ControlHint>
+        <ControlHint title="收回左手和弦键盘" placement="top">
+          <button
+            type="button"
+            className="practice-play-button analysis-chord-keyboard-toggle"
+            onClick={onToggle}
+            aria-label="收回左手和弦键盘"
+          >
+            <ChevronDown size={25} aria-hidden="true" />
+          </button>
+        </ControlHint>
+        <ControlHint title="下一个和弦" placement="top-end">
+          <button
+            type="button"
+            className="practice-step-button"
+            onClick={() => onSelectStep(selectedIndex + 1)}
+            disabled={selectedIndex === groups.length - 1}
+            aria-label="下一个和弦"
+          >
+            <ChevronRight size={21} aria-hidden="true" />
+          </button>
+        </ControlHint>
       </div>
       <div className="analysis-chord-keyboard-surface">
         <PianoKeyboard

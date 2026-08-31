@@ -22,7 +22,6 @@ export default function ModeSwitch({ mode, onChange }: ModeSwitchProps) {
       status={`当前：${currentMode}`}
       statusTone="active"
       placement="bottom-start"
-      dismissOnActivate
     >
       <div className="mode-switch" role="group" aria-label="应用模式">
         <button

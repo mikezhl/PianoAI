@@ -520,9 +520,9 @@ describe("PerformanceWorkspace", () => {
     expect(topbarTarget.querySelector('button[aria-label="演绎维度"]')).toBeNull();
     const sharedPlaybackControls = container.querySelector(".performance-practice-controls")!;
     expect(sharedPlaybackControls.classList.contains("practice-controls")).toBe(true);
-    expect(Array.from(sharedPlaybackControls.children).map((element) => element.className)).toEqual([
-      "practice-play-button",
-    ]);
+    expect(sharedPlaybackControls.children).toHaveLength(1);
+    expect(sharedPlaybackControls.children[0]?.classList.contains("practice-play-button")).toBe(true);
+    expect(sharedPlaybackControls.children[0]?.classList.contains("control-hint-trigger")).toBe(true);
     const playbackActions = container.querySelector(".performance-playback-actions")!;
     expect(Array.from(playbackActions.children).map((element) => element.className)).toEqual([
       "performance-playback-source-switch control-hint-trigger",

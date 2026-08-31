@@ -341,7 +341,6 @@ export default function TopBar({
           title="导入谱子"
           description="从本机打开 MusicXML 或 MXL 乐谱。"
           placement="bottom-end"
-          dismissOnActivate
         >
           <button
             type="button"

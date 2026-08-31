@@ -1333,7 +1333,6 @@ export default function PerformanceWorkspace({
               status={`当前：${transportLabel}`}
               statusTone="active"
               placement="top"
-              dismissOnActivate
             >
               <div className="performance-playback-source-switch" role="group" aria-label="播放模式">
                 <button
