@@ -27,6 +27,8 @@ import PerformanceScoreOverlay, {
 interface ScoreViewerProps {
   score: ScoreData | null;
   scoreZoom: number;
+  active?: boolean;
+  initialScrollProgress?: number;
   showScrollProgress?: boolean;
   progressCurrentTime?: string;
   progressTotalTime?: string;
@@ -41,6 +43,7 @@ interface ScoreViewerProps {
   loopGroupIds: string[];
   pressedNotes: number[];
   onGroupHover?: (groupId: string | null) => void;
+  onScrollProgressChange?: (progress: number) => void;
   onGroupSelect: (groupId: string, extend: boolean) => void;
   onBoxSelect: (groupIds: string[]) => void;
   onExpandSelectionToBothHands: () => void;
@@ -226,6 +229,8 @@ export function resetSvgHighlight(element: Element) {
 function ScoreViewer({
   score,
   scoreZoom,
+  active = true,
+  initialScrollProgress = 0,
   showScrollProgress = true,
   progressCurrentTime = "0:00",
   progressTotalTime = "0:00",
@@ -240,6 +245,7 @@ function ScoreViewer({
   loopGroupIds,
   pressedNotes,
   onGroupHover,
+  onScrollProgressChange,
   onGroupSelect,
   onBoxSelect,
   onExpandSelectionToBothHands,
@@ -254,6 +260,10 @@ function ScoreViewer({
   const pointerRef = useRef<PointerSession | null>(null);
   const scrollProgressPointerRef = useRef<number | null>(null);
   const scoreZoomRef = useRef(scoreZoom);
+  const activeRef = useRef(active);
+  const scrollProgressRef = useRef(clampNumber(initialScrollProgress, 0, 1));
+  const initialScrollProgressRef = useRef(clampNumber(initialScrollProgress, 0, 1));
+  const scrollRestorePendingRef = useRef(initialScrollProgress > 0);
   const onScoreZoomLimitChangeRef = useRef(onScoreZoomLimitChange);
   const lastPublishedScoreZoomLimitRef = useRef<number | null>(null);
   const scheduleMeasureRef = useRef<(() => void) | null>(null);
@@ -269,7 +279,7 @@ function ScoreViewer({
   const [scoreFrame, setScoreFrame] = useState({ top: 0, height: 260 });
   const [staffGeometry, setStaffGeometry] = useState<ScoreStaffGeometry>(EMPTY_STAFF_GEOMETRY);
   const [selectionBox, setSelectionBox] = useState<GroupLayout | null>(null);
-  const [scrollProgress, setScrollProgress] = useState(1);
+  const [scrollProgress, setScrollProgress] = useState(() => scrollProgressRef.current);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [activeResizeEdge, setActiveResizeEdge] = useState<SelectionResizeEdge | null>(null);
   const layoutById = useMemo(() => new Map(layouts.map((layout) => [layout.groupId, layout])), [layouts]);
@@ -280,6 +290,7 @@ function ScoreViewer({
   );
   const scoreLayoutReady = layouts.length > 0;
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  activeRef.current = active;
   const selectedGroups = useMemo(() => {
     return selectedIds
       .map((groupId) => groupById.get(groupId))
@@ -475,6 +486,10 @@ function ScoreViewer({
   }, [scoreZoom]);
 
   useEffect(() => {
+    if (active) scheduleMeasureRef.current?.();
+  }, [active]);
+
+  useEffect(() => {
     let disposed = false;
     let animationFrameId: number | null = null;
     let renderFrameId: number | null = null;
@@ -495,7 +510,9 @@ function ScoreViewer({
     setScoreViewportHeight(360);
     setScoreFrame({ top: 0, height: 260 });
     setStaffGeometry(EMPTY_STAFF_GEOMETRY);
-    setScrollProgress(0);
+    const restoredScrollProgress = initialScrollProgressRef.current;
+    scrollProgressRef.current = restoredScrollProgress;
+    setScrollProgress(restoredScrollProgress);
     setRenderError(null);
 
     if (!score) {
@@ -562,7 +579,7 @@ function ScoreViewer({
         let renderingBatch = false;
 
         function scheduleMeasure() {
-          if (disposed) {
+          if (disposed || !activeRef.current) {
             return;
           }
 
@@ -643,6 +660,7 @@ function ScoreViewer({
                   : null;
                 if (targetLayout && scrollRef.current) {
                   scrollRef.current.scrollLeft = Math.max(0, targetLayout.timeX - 24);
+                  scrollRestorePendingRef.current = false;
                   pendingScrollTick = null;
                 }
               }
@@ -662,7 +680,7 @@ function ScoreViewer({
         function renderNextBatch() {
           renderFrameId = null;
           const scroll = scrollRef.current;
-          if (disposed || incrementalComplete || renderingBatch || !scroll) {
+          if (disposed || !activeRef.current || incrementalComplete || renderingBatch || !scroll) {
             return;
           }
 
@@ -695,7 +713,7 @@ function ScoreViewer({
         }
 
         function scheduleRenderBatch() {
-          if (disposed || incrementalComplete || renderFrameId != null) {
+          if (disposed || !activeRef.current || incrementalComplete || renderFrameId != null) {
             return;
           }
           renderFrameId = requestAnimationFrame(renderNextBatch);
@@ -704,7 +722,7 @@ function ScoreViewer({
         function maybeRenderMore() {
           const scroll = scrollRef.current;
           const svg = hostElement.querySelector("svg") as SVGSVGElement | null;
-          if (disposed || incrementalComplete || !scroll || !svg) {
+          if (disposed || !activeRef.current || incrementalComplete || !scroll || !svg) {
             return;
           }
 
@@ -751,7 +769,11 @@ function ScoreViewer({
         handleViewportChange = scheduleMeasure;
         window.addEventListener("resize", handleViewportChange);
         window.addEventListener("orientationchange", handleViewportChange);
-        scheduleMeasure();
+        if (restoredScrollProgress > 0) {
+          seekScoreTick(restoredScrollProgress * scoreData.totalTicks);
+        } else {
+          scheduleMeasure();
+        }
       })
       .catch(() => {
         failCurrentRender();
@@ -782,7 +804,7 @@ function ScoreViewer({
   }, [score]);
 
   useEffect(() => {
-    if (!followActive) {
+    if (!active || !followActive) {
       followedMeasureRef.current = null;
       return;
     }
@@ -804,7 +826,7 @@ function ScoreViewer({
     followedMeasureRef.current = activeMeasureIndex;
     const targetLeft = Math.max(0, activeMeasureX - scroll.clientWidth * 0.38);
     scroll.scrollTo({ left: targetLeft, behavior: "smooth" });
-  }, [activeMeasureIndex, activeMeasureX, followActive]);
+  }, [active, activeMeasureIndex, activeMeasureX, followActive]);
 
   useEffect(() => {
     const scroll = scrollRef.current;
@@ -823,7 +845,10 @@ function ScoreViewer({
         return Math.abs(layout.timeX - probeX) < Math.abs(current.timeX - probeX) ? layout : current;
       }, null);
       const tick = nearest ? groupById.get(nearest.groupId)?.absoluteTick ?? 0 : 0;
-      setScrollProgress(clampNumber(tick / score.totalTicks, 0, 1));
+      const nextProgress = clampNumber(tick / score.totalTicks, 0, 1);
+      scrollProgressRef.current = nextProgress;
+      setScrollProgress(nextProgress);
+      if (!scrollRestorePendingRef.current) onScrollProgressChange?.(nextProgress);
     };
 
     updateProgress();
@@ -833,7 +858,7 @@ function ScoreViewer({
       scroll.removeEventListener("scroll", updateProgress);
       window.removeEventListener("resize", updateProgress);
     };
-  }, [groupById, layouts, score, surfaceSize.width]);
+  }, [groupById, layouts, onScrollProgressChange, score, surfaceSize.width]);
 
   function seekScrollProgress(progress: number) {
     if (!score) {
@@ -841,7 +866,9 @@ function ScoreViewer({
     }
 
     const nextProgress = clampNumber(progress, 0, 1);
+    scrollProgressRef.current = nextProgress;
     setScrollProgress(nextProgress);
+    onScrollProgressChange?.(nextProgress);
     seekScoreTickRef.current(nextProgress * score.totalTicks);
   }
 

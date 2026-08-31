@@ -13,6 +13,16 @@ import AnalysisScoreViewer from "./AnalysisScoreViewer";
 
 export type AnalysisLoadState = "idle" | "loading" | "ready" | "missing" | "error";
 
+export interface AnalysisWorkspaceSessionState {
+  tab: AnalysisTab;
+  selectedId: string | null;
+  selectedRangeIndex: number;
+  selectedChordStepIndex: number;
+  chordKeyboardExpanded: boolean;
+  mobileDetailOpen: boolean;
+  scrollTop: number;
+}
+
 interface AnalysisWorkspaceProps {
   score: ScoreData | null;
   analysis: ScoreAnalysis | null;
@@ -20,6 +30,9 @@ interface AnalysisWorkspaceProps {
   loadError: string | null;
   scoreZoom: number;
   playbackBpm: number;
+  active?: boolean;
+  initialSessionState?: AnalysisWorkspaceSessionState;
+  onSessionStateChange?: (state: AnalysisWorkspaceSessionState) => void;
 }
 
 interface PendingPlayback {
@@ -35,20 +48,38 @@ export default function AnalysisWorkspace({
   loadError,
   scoreZoom,
   playbackBpm,
+  active = true,
+  initialSessionState,
+  onSessionStateChange,
 }: AnalysisWorkspaceProps) {
   const playbackFrameRef = useRef<number | null>(null);
   const playbackSessionRef = useRef(0);
-  const [tab, setTab] = useState<AnalysisTab>("structure");
-  const [selectedId, setSelectedId] = useState<string | null>(analysis?.sections[0]?.id ?? null);
-  const [selectedRangeIndex, setSelectedRangeIndex] = useState(0);
-  const [selectedChordStepIndex, setSelectedChordStepIndex] = useState(0);
-  const [chordKeyboardExpanded, setChordKeyboardExpanded] = useState(false);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [tab, setTab] = useState<AnalysisTab>(initialSessionState?.tab ?? "structure");
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialSessionState?.selectedId ?? analysis?.sections[0]?.id ?? null,
+  );
+  const [selectedRangeIndex, setSelectedRangeIndex] = useState(initialSessionState?.selectedRangeIndex ?? 0);
+  const [selectedChordStepIndex, setSelectedChordStepIndex] = useState(
+    initialSessionState?.selectedChordStepIndex ?? 0,
+  );
+  const [chordKeyboardExpanded, setChordKeyboardExpanded] = useState(
+    initialSessionState?.chordKeyboardExpanded ?? false,
+  );
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(initialSessionState?.mobileDetailOpen ?? false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playingItemId, setPlayingItemId] = useState<string | null>(null);
   const [playbackTick, setPlaybackTick] = useState<number | null>(null);
   const [renderReadyKey, setRenderReadyKey] = useState<string | null>(null);
   const [pendingPlayback, setPendingPlayback] = useState<PendingPlayback | null>(null);
+  const sessionStateRef = useRef<AnalysisWorkspaceSessionState>({
+    tab,
+    selectedId,
+    selectedRangeIndex,
+    selectedChordStepIndex,
+    chordKeyboardExpanded,
+    mobileDetailOpen,
+    scrollTop: initialSessionState?.scrollTop ?? 0,
+  });
   const initialSectionId = analysis?.sections[0]?.id ?? null;
   const items = useMemo(() => analysis ? buildAnalysisItems(analysis, tab) : [], [analysis, tab]);
   const selectedItem = useMemo(
@@ -82,17 +113,37 @@ export default function AnalysisWorkspace({
     setPendingPlayback(null);
   }
 
+  sessionStateRef.current = {
+    ...sessionStateRef.current,
+    tab,
+    selectedId,
+    selectedRangeIndex,
+    selectedChordStepIndex,
+    chordKeyboardExpanded,
+    mobileDetailOpen,
+  };
+
   useEffect(() => {
-    setTab("structure");
-    setSelectedId(initialSectionId);
-    setSelectedRangeIndex(0);
-    setSelectedChordStepIndex(0);
-    setChordKeyboardExpanded(false);
-    setMobileDetailOpen(false);
-    stopPlayback();
-  }, [analysis?.score.id, initialSectionId, score]);
+    if (!selectedId && initialSectionId) setSelectedId(initialSectionId);
+  }, [initialSectionId, selectedId]);
 
   useEffect(() => () => stopPlayback(), []);
+
+  useEffect(() => {
+    if (!active) stopPlayback();
+  }, [active]);
+
+  useEffect(() => {
+    onSessionStateChange?.(sessionStateRef.current);
+  }, [
+    chordKeyboardExpanded,
+    mobileDetailOpen,
+    onSessionStateChange,
+    selectedChordStepIndex,
+    selectedId,
+    selectedRangeIndex,
+    tab,
+  ]);
 
   function handleTabChange(nextTab: AnalysisTab) {
     const nextItems = analysis ? buildAnalysisItems(analysis, nextTab) : [];
@@ -242,6 +293,8 @@ export default function AnalysisWorkspace({
         <AnalysisScoreViewer
           score={score}
           scoreZoom={scoreZoom}
+          active={active}
+          initialScrollTop={initialSessionState?.scrollTop}
           overlayItems={overlayItems}
           selectedId={selectedItem?.id ?? null}
           selectedRangeIndex={selectedRangeIndex}
@@ -252,6 +305,10 @@ export default function AnalysisWorkspace({
           bottomOverlayOpen={chordKeyboardVisible}
           onSelect={handleSelect}
           onRenderReady={setRenderReadyKey}
+          onScrollTopChange={(scrollTop) => {
+            sessionStateRef.current = { ...sessionStateRef.current, scrollTop };
+            onSessionStateChange?.(sessionStateRef.current);
+          }}
         />
       </div>
 

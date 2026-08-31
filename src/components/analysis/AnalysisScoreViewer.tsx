@@ -19,6 +19,8 @@ import { TICKS_PER_QUARTER } from "../../types";
 interface AnalysisScoreViewerProps {
   score: ScoreData | null;
   scoreZoom: number;
+  active?: boolean;
+  initialScrollTop?: number;
   overlayItems: AnalysisViewItem[];
   selectedId: string | null;
   selectedRangeIndex: number;
@@ -29,6 +31,7 @@ interface AnalysisScoreViewerProps {
   bottomOverlayOpen?: boolean;
   onSelect: (id: string, rangeIndex: number) => void;
   onRenderReady: (rangeKey: string | null) => void;
+  onScrollTopChange?: (scrollTop: number) => void;
 }
 
 interface GraphicalMeasureLike {
@@ -397,6 +400,8 @@ function estimatedChunkHeight(chunk: AnalysisScoreChunk, width: number, scoreZoo
 export default function AnalysisScoreViewer({
   score,
   scoreZoom,
+  active = true,
+  initialScrollTop = 0,
   overlayItems,
   selectedId,
   selectedRangeIndex,
@@ -407,6 +412,7 @@ export default function AnalysisScoreViewer({
   bottomOverlayOpen = false,
   onSelect,
   onRenderReady,
+  onScrollTopChange,
 }: AnalysisScoreViewerProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -425,6 +431,9 @@ export default function AnalysisScoreViewer({
   const renderTargetRef = useRef({ renderRange, rangeKey });
   const isPlayingRef = useRef(isPlaying);
   const onRenderReadyRef = useRef(onRenderReady);
+  const onScrollTopChangeRef = useRef(onScrollTopChange);
+  const scrollTopRef = useRef(Math.max(0, initialScrollTop));
+  const restoreScrollRef = useRef(initialScrollTop > 0);
   const deferredRenderRef = useRef(false);
   const [, setChunkRevision] = useState(0);
   const [measureLayouts, setMeasureLayouts] = useState<AnalysisMeasureLayout[]>([]);
@@ -486,8 +495,9 @@ export default function AnalysisScoreViewer({
   }, [measureLayouts, playbackTick, score]);
 
   renderTargetRef.current = { renderRange, rangeKey };
-  isPlayingRef.current = isPlaying;
+  isPlayingRef.current = isPlaying || !active;
   onRenderReadyRef.current = onRenderReady;
+  onScrollTopChangeRef.current = onScrollTopChange;
 
   useEffect(() => {
     scoreZoomRef.current = scoreZoom;
@@ -495,18 +505,18 @@ export default function AnalysisScoreViewer({
   }, [scoreZoom]);
 
   useEffect(() => {
-    lastScrolledRangeKeyRef.current = null;
+    lastScrolledRangeKeyRef.current = restoreScrollRef.current ? rangeKey : null;
     const chunkIndexes = renderRange ? scoreChunkIndexesForRange(chunks, renderRange) : [];
     controllerRef.current?.setSelectedRange(rangeKey, chunkIndexes);
   }, [chunks, rangeKey, renderRange]);
 
   useEffect(() => {
-    if (isPlaying) {
+    if (!active || isPlaying) {
       controllerRef.current?.pause();
     } else {
       controllerRef.current?.resume();
     }
-  }, [isPlaying]);
+  }, [active, isPlaying]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -933,6 +943,9 @@ export default function AnalysisScoreViewer({
       });
 
     const handleScroll = () => {
+      const scrollTop = scrollRef.current?.scrollTop ?? 0;
+      scrollTopRef.current = scrollTop;
+      onScrollTopChangeRef.current?.(scrollTop);
       if (scrollFrameRef.current != null) return;
       scrollFrameRef.current = requestAnimationFrame(() => {
         scrollFrameRef.current = null;
@@ -959,10 +972,18 @@ export default function AnalysisScoreViewer({
         window.clearTimeout(renderTimerId);
       }
       renderGeneration += 1;
+      onScrollTopChangeRef.current?.(scrollTopRef.current);
       renderHostElement.replaceChildren();
       chunkSvgHostRefs.current.forEach((element) => element.replaceChildren());
     };
   }, [chunks, score]);
+
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || !restoreScrollRef.current) return;
+    scroll.scrollTop = scrollTopRef.current;
+    restoreScrollRef.current = false;
+  }, []);
 
   useEffect(() => {
     const scrollRequestKey = rangeKey ? `${rangeKey}:${bottomOverlayOpen ? "overlay" : "clear"}` : null;

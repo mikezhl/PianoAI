@@ -6,8 +6,13 @@ import PracticeControls from "./components/PracticeControls";
 import ScoreViewer from "./components/ScoreViewer";
 import TopBar from "./components/TopBar";
 import AskAiDialog from "./components/AskAiDialog";
-import PerformanceWorkspace from "./components/performance/PerformanceWorkspace";
-import AnalysisWorkspace, { type AnalysisLoadState } from "./components/analysis/AnalysisWorkspace";
+import PerformanceWorkspace, {
+  type PerformanceWorkspaceSessionState,
+} from "./components/performance/PerformanceWorkspace";
+import AnalysisWorkspace, {
+  type AnalysisLoadState,
+  type AnalysisWorkspaceSessionState,
+} from "./components/analysis/AnalysisWorkspace";
 import type { AppMode, ScoreAnalysis } from "./analysis/types";
 import {
   cancelScheduledPlayback,
@@ -45,6 +50,7 @@ import { Hand, ScoreData, SelectionState } from "./types";
 import type { ScoreIdentity } from "./performance/types";
 import useScoreInteraction from "./hooks/useScoreInteraction";
 import { MUSICXML_LIBRARY, type MusicXmlLibraryItem } from "virtual:musicxml-library";
+import { touchCachedWorkspace } from "./lib/modeCache";
 
 function playbackDelayMs(durationTicks: number, playbackBpm: number): number {
   return Math.max(1, ticksToMilliseconds(durationTicks, playbackBpm));
@@ -61,6 +67,16 @@ interface ViewportProfile {
   allowBoxSelect: boolean;
   longEdge: number;
   shortEdge: number;
+}
+
+interface PracticeWorkspaceSessionState {
+  scoreScrollProgress: number;
+}
+
+interface ScoreModeSessions {
+  practice?: PracticeWorkspaceSessionState;
+  analysis?: AnalysisWorkspaceSessionState;
+  performance?: PerformanceWorkspaceSessionState;
 }
 
 function queryMedia(query: string): boolean {
@@ -134,6 +150,9 @@ export default function App() {
   const [playbackScore, setPlaybackScore] = useState<ScoreData | null>(null);
   const [scoreIdentity, setScoreIdentity] = useState<ScoreIdentity | null>(null);
   const [appMode, setAppMode] = useState<AppMode>("practice");
+  const [scoreSessionKey, setScoreSessionKey] = useState("empty");
+  const [cachedModes, setCachedModes] = useState<AppMode[]>(["practice"]);
+  const modeSessionsRef = useRef(new Map<string, ScoreModeSessions>());
   const [analysis, setAnalysis] = useState<ScoreAnalysis | null>(null);
   const [analysisLoadState, setAnalysisLoadState] = useState<AnalysisLoadState>("idle");
   const [analysisLoadError, setAnalysisLoadError] = useState<string | null>(null);
@@ -189,8 +208,28 @@ export default function App() {
     }),
     [appMode, performancePromptContext, selectedLibraryItem],
   );
+  const persistPracticeSession = useCallback((session: PracticeWorkspaceSessionState) => {
+    const current = modeSessionsRef.current.get(scoreSessionKey) ?? {};
+    modeSessionsRef.current.set(scoreSessionKey, { ...current, practice: session });
+  }, [scoreSessionKey]);
+  const persistPracticeScrollProgress = useCallback((scoreScrollProgress: number) => {
+    persistPracticeSession({ scoreScrollProgress });
+  }, [persistPracticeSession]);
+  const persistAnalysisSession = useCallback((session: AnalysisWorkspaceSessionState) => {
+    const current = modeSessionsRef.current.get(scoreSessionKey) ?? {};
+    modeSessionsRef.current.set(scoreSessionKey, { ...current, analysis: session });
+  }, [scoreSessionKey]);
+  const persistPerformanceSession = useCallback((session: PerformanceWorkspaceSessionState) => {
+    const current = modeSessionsRef.current.get(scoreSessionKey) ?? {};
+    modeSessionsRef.current.set(scoreSessionKey, { ...current, performance: session });
+  }, [scoreSessionKey]);
 
-  const loadScoreXml = useCallback((xml: string, fileName: string, displayTitle?: string) => {
+  const loadScoreXml = useCallback((
+    xml: string,
+    fileName: string,
+    displayTitle: string | undefined,
+    nextScoreSessionKey: string,
+  ) => {
     const parsed = parseMusicXml(xml, fileName);
     const canonicalScore = displayTitle ? { ...parsed, title: displayTitle } : parsed;
     const unfoldedScore = buildUnfoldedScore(canonicalScore);
@@ -198,6 +237,8 @@ export default function App() {
     cancelScheduledPlayback();
     setScore(canonicalScore);
     setPlaybackScore(unfoldedScore);
+    setScoreSessionKey(nextScoreSessionKey);
+    setCachedModes([appMode]);
     setImportError(null);
     setIsPlaying(false);
     setIsScorePlaybackStarting(false);
@@ -207,7 +248,7 @@ export default function App() {
     setSelection({ range: null, loopIndex: 0 });
     setHoveredGroupId(null);
     setScoreZoomMax(MAX_SCORE_ZOOM);
-  }, []);
+  }, [appMode]);
 
   const scorePlaybackSteps = useMemo(
     () => playbackScore ? buildScorePlaybackSteps(playbackScore) : [],
@@ -518,7 +559,14 @@ export default function App() {
           return;
         }
         const matchingLibraryItem = MUSICXML_LIBRARY.find((item) => item.canonicalHash === canonicalHash);
-        loadScoreXml(xml, file.name, matchingLibraryItem?.name);
+        loadScoreXml(
+          xml,
+          file.name,
+          matchingLibraryItem?.name,
+          matchingLibraryItem?.scoreId && matchingLibraryItem.sourceHash
+            ? `library:${matchingLibraryItem.scoreId}:${matchingLibraryItem.sourceHash}`
+            : `local:${canonicalHash}`,
+        );
         setSelectedLibraryItemId(matchingLibraryItem?.id ?? null);
       })
       .catch((error) => {
@@ -725,6 +773,7 @@ export default function App() {
     setLibraryPanelOpen(false);
     setMidiPanelOpen(false);
     setScoreZoomMax(MAX_SCORE_ZOOM);
+    setCachedModes((current) => touchCachedWorkspace(current, nextMode));
     setAppMode(nextMode);
   }
 
@@ -821,7 +870,12 @@ export default function App() {
         if (scoreLoadSessionRef.current !== session) {
           return;
         }
-        loadScoreXml(xml, libraryItem.fileName, libraryItem.name);
+        loadScoreXml(
+          xml,
+          libraryItem.fileName,
+          libraryItem.name,
+          `library:${libraryItem.scoreId ?? libraryItem.id}:${libraryItem.sourceHash ?? libraryItem.canonicalHash}`,
+        );
         setSelectedLibraryItemId(libraryItem.id);
       })
       .catch((error) => {
@@ -855,6 +909,8 @@ export default function App() {
     setPointerPressedNotes(Array.from(pointerPressedNotesRef.current).sort((a, b) => a - b));
     setPointerInputEventId((current) => current + 1);
   }
+
+  const modeSessions = modeSessionsRef.current.get(scoreSessionKey);
 
   return (
     <main
@@ -936,85 +992,122 @@ export default function App() {
         </div>
       ) : null}
 
-      {appMode === "practice" ? (
-        <>
-          <ScoreViewer
-            score={playbackScore}
-            scoreZoom={scoreZoom / 100}
-            progressCurrentTime={practiceCurrentTime}
-            progressTotalTime={practiceTotalTime}
-            onScoreZoomLimitChange={handleScoreZoomLimitChange}
-            allowBoxSelect={viewportProfile.allowBoxSelect}
-            activeGroups={scoreActiveGroups}
-            followActive={isPlaying}
-            selectedIds={selectedIds}
-            hoveredId={hoveredGroupId}
-            loopGroupIds={loopGroupIds}
-            pressedNotes={midi.pressedNotes}
-            onGroupHover={setHoveredGroupId}
-            onGroupSelect={handleGroupSelect}
-            onBoxSelect={handleBoxSelect}
-            onExpandSelectionToBothHands={expandSelectionToBothHands}
-            onShrinkSelectionToHand={shrinkSelectionToHand}
-            onResizeSelectionBoundary={resizeSelectionBoundary}
-            onClearSelection={handleClearSelection}
-            onDismissSelection={dismissSelection}
-          />
+      <div className="mode-workspaces">
+        {cachedModes.includes("practice") ? (
+          <div
+            className={`mode-workspace practice-mode-workspace ${appMode === "practice" ? "active" : "inactive"}`}
+            data-workspace-mode="practice"
+            aria-hidden={appMode !== "practice"}
+            inert={appMode !== "practice"}
+          >
+            <ScoreViewer
+              key={`practice:${scoreSessionKey}`}
+              score={playbackScore}
+              scoreZoom={scoreZoom / 100}
+              active={appMode === "practice"}
+              initialScrollProgress={modeSessions?.practice?.scoreScrollProgress}
+              progressCurrentTime={practiceCurrentTime}
+              progressTotalTime={practiceTotalTime}
+              onScoreZoomLimitChange={handleScoreZoomLimitChange}
+              allowBoxSelect={viewportProfile.allowBoxSelect}
+              activeGroups={scoreActiveGroups}
+              followActive={isPlaying}
+              selectedIds={selectedIds}
+              hoveredId={hoveredGroupId}
+              loopGroupIds={loopGroupIds}
+              pressedNotes={midi.pressedNotes}
+              onGroupHover={setHoveredGroupId}
+              onScrollProgressChange={persistPracticeScrollProgress}
+              onGroupSelect={handleGroupSelect}
+              onBoxSelect={handleBoxSelect}
+              onExpandSelectionToBothHands={expandSelectionToBothHands}
+              onShrinkSelectionToHand={shrinkSelectionToHand}
+              onResizeSelectionBoundary={resizeSelectionBoundary}
+              onClearSelection={handleClearSelection}
+              onDismissSelection={dismissSelection}
+            />
 
-          <PracticeControls
-            isPlaying={isPlaying || isScorePlaybackStarting}
-            followLeft={followLeft}
-            followRight={followRight}
-            onPrevious={() => moveSelection(-1)}
-            onTogglePlay={togglePlay}
-            onNext={() => moveSelection(1)}
-            onToggleHand={toggleHand}
-          />
+            <PracticeControls
+              isPlaying={isPlaying || isScorePlaybackStarting}
+              followLeft={followLeft}
+              followRight={followRight}
+              onPrevious={() => moveSelection(-1)}
+              onTogglePlay={togglePlay}
+              onNext={() => moveSelection(1)}
+              onToggleHand={toggleHand}
+            />
 
-          <PianoKeyboard
-            targetNotes={targetNotes}
-            pressedNotes={inputPressedNotes}
-            onKeyPress={handlePianoKeyPress}
-            onKeyRelease={handlePianoKeyRelease}
-          />
-        </>
-      ) : appMode === "analysis" ? (
-        <AnalysisWorkspace
-          score={score}
-          analysis={analysis}
-          loadState={analysisLoadState}
-          loadError={analysisLoadError}
-          scoreZoom={scoreZoom / 100}
-          playbackBpm={playbackBpm}
-        />
-      ) : (
-        <PerformanceWorkspace
-          score={score}
-          displayScore={playbackScore}
-          scoreIdentity={scoreIdentity}
-          analysis={analysis}
-          scoreZoom={scoreZoom / 100}
-          allowBoxSelect={viewportProfile.allowBoxSelect}
-          selectedIds={selectedIds}
-          selection={selection}
-          scorePlaybackActive={isPlaying || isScorePlaybackStarting}
-          scorePlaybackGroups={scoreActiveGroups}
-          scorePlaybackPositionMs={scorePlaybackPositionMs}
-          scorePlaybackDurationMs={scorePlaybackDurationMs}
-          onToggleScorePlayback={stopScorePlayback}
-          onSeekScorePlayback={seekScorePlayback}
-          onStartScorePlaybackAt={startScorePlaybackAt}
-          onScoreZoomLimitChange={handleScoreZoomLimitChange}
-          onGroupSelect={handleGroupSelect}
-          onBoxSelect={handleBoxSelect}
-          onExpandSelectionToBothHands={expandSelectionToBothHands}
-          onShrinkSelectionToHand={shrinkSelectionToHand}
-          onResizeSelectionBoundary={resizeSelectionBoundary}
-          onClearSelection={handleClearSelection}
-          onDismissSelection={dismissSelection}
-          onPromptContextChange={setPerformancePromptContext}
-        />
-      )}
+            <PianoKeyboard
+              targetNotes={targetNotes}
+              pressedNotes={inputPressedNotes}
+              onKeyPress={handlePianoKeyPress}
+              onKeyRelease={handlePianoKeyRelease}
+            />
+          </div>
+        ) : null}
+
+        {cachedModes.includes("analysis") ? (
+          <div
+            className={`mode-workspace ${appMode === "analysis" ? "active" : "inactive"}`}
+            data-workspace-mode="analysis"
+            aria-hidden={appMode !== "analysis"}
+            inert={appMode !== "analysis"}
+          >
+            <AnalysisWorkspace
+              key={`analysis:${scoreSessionKey}`}
+              score={score}
+              analysis={analysis}
+              loadState={analysisLoadState}
+              loadError={analysisLoadError}
+              scoreZoom={scoreZoom / 100}
+              playbackBpm={playbackBpm}
+              active={appMode === "analysis"}
+              initialSessionState={modeSessions?.analysis}
+              onSessionStateChange={persistAnalysisSession}
+            />
+          </div>
+        ) : null}
+
+        {cachedModes.includes("performance") ? (
+          <div
+            className={`mode-workspace ${appMode === "performance" ? "active" : "inactive"}`}
+            data-workspace-mode="performance"
+            aria-hidden={appMode !== "performance"}
+            inert={appMode !== "performance"}
+          >
+            <PerformanceWorkspace
+              key={`performance:${scoreSessionKey}`}
+              score={score}
+              displayScore={playbackScore}
+              scoreIdentity={scoreIdentity}
+              analysis={analysis}
+              scoreZoom={scoreZoom / 100}
+              allowBoxSelect={viewportProfile.allowBoxSelect}
+              selectedIds={selectedIds}
+              selection={selection}
+              scorePlaybackActive={isPlaying || isScorePlaybackStarting}
+              scorePlaybackGroups={scoreActiveGroups}
+              scorePlaybackPositionMs={scorePlaybackPositionMs}
+              scorePlaybackDurationMs={scorePlaybackDurationMs}
+              active={appMode === "performance"}
+              initialSessionState={modeSessions?.performance}
+              onSessionStateChange={persistPerformanceSession}
+              onToggleScorePlayback={stopScorePlayback}
+              onSeekScorePlayback={seekScorePlayback}
+              onStartScorePlaybackAt={startScorePlaybackAt}
+              onScoreZoomLimitChange={handleScoreZoomLimitChange}
+              onGroupSelect={handleGroupSelect}
+              onBoxSelect={handleBoxSelect}
+              onExpandSelectionToBothHands={expandSelectionToBothHands}
+              onShrinkSelectionToHand={shrinkSelectionToHand}
+              onResizeSelectionBoundary={resizeSelectionBoundary}
+              onClearSelection={handleClearSelection}
+              onDismissSelection={dismissSelection}
+              onPromptContextChange={setPerformancePromptContext}
+            />
+          </div>
+        ) : null}
+      </div>
     </main>
   );
 }

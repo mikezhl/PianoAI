@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearReferenceDataCache,
   loadReferenceCatalogEntries,
   loadReferenceInterpretation,
   referenceAudioUrl,
@@ -70,6 +71,8 @@ const renderedCatalog = {
   }],
 };
 
+beforeEach(() => clearReferenceDataCache());
+
 describe("reference catalog", () => {
   it("loads the lightweight catalog before the selected interpretation detail", async () => {
     vi.stubGlobal("fetch", vi.fn()
@@ -90,6 +93,41 @@ describe("reference catalog", () => {
       expect(loaded.audio.url).toBe("/__reference_audio__/reference.m4a");
       expect(loaded.renderedAudio?.url).toBe("/__rendered_performance__/reference-rendered.m4a");
       expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reuses parsed catalogs and interpretation details", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ schemaVersion: "2.1.0", references: [catalogReference] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(renderedCatalog), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(detail), { status: 200 })));
+    try {
+      const firstEntries = await loadReferenceCatalogEntries(scoreIdentity);
+      const secondEntries = await loadReferenceCatalogEntries(scoreIdentity);
+      const firstDetail = await loadReferenceInterpretation(firstEntries[0]);
+      const secondDetail = await loadReferenceInterpretation(secondEntries[0]);
+
+      expect(secondEntries).toBe(firstEntries);
+      expect(secondDetail).toBe(firstDetail);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps shared catalog loading alive when one caller aborts", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ schemaVersion: "2.1.0", references: [catalogReference] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(renderedCatalog), { status: 200 })));
+    const controller = new AbortController();
+    controller.abort();
+    try {
+      await expect(loadReferenceCatalogEntries(scoreIdentity, controller.signal))
+        .rejects.toMatchObject({ name: "AbortError" });
+      await expect(loadReferenceCatalogEntries(scoreIdentity)).resolves.toHaveLength(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
     } finally {
       vi.unstubAllGlobals();
     }

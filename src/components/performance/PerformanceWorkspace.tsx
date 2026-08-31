@@ -56,6 +56,15 @@ const EMPTY_PRESSED_NOTES: number[] = [];
 const PLAYBACK_UI_INTERVAL_MS = 33;
 const DYNAMICS_SCALE_STORAGE_KEY = "pianoai.performance.dynamics-scale-mode";
 
+export interface PerformanceWorkspaceSessionState {
+  selectedReferenceId: string | null;
+  playbackPositionMs: number;
+  playbackMode: PlaybackMode;
+  useRenderedStandardizedAudio: boolean;
+  dynamicsScaleMode: DynamicsScaleMode;
+  scoreScrollProgress: number;
+}
+
 function initialDynamicsScaleMode(): DynamicsScaleMode {
   try {
     return window.localStorage.getItem(DYNAMICS_SCALE_STORAGE_KEY) === "global" ? "global" : "local";
@@ -89,6 +98,9 @@ interface PerformanceWorkspaceProps {
   onClearSelection: () => void;
   onDismissSelection: () => void;
   onPromptContextChange?: (context: AgentPerformanceContext | null) => void;
+  active?: boolean;
+  initialSessionState?: PerformanceWorkspaceSessionState;
+  onSessionStateChange?: (state: PerformanceWorkspaceSessionState) => void;
 }
 
 function formatRange(range: ScoreRange): string {
@@ -267,6 +279,9 @@ export default function PerformanceWorkspace({
   onClearSelection,
   onDismissSelection,
   onPromptContextChange,
+  active = true,
+  initialSessionState,
+  onSessionStateChange,
 }: PerformanceWorkspaceProps) {
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const playbackFrameRef = useRef<number | null>(null);
@@ -278,7 +293,7 @@ export default function PerformanceWorkspace({
   const originalPlaybackActiveRef = useRef(false);
   const playbackStartedAtRef = useRef<number | null>(null);
   const playbackStartPositionRef = useRef(0);
-  const playbackPositionRef = useRef(0);
+  const playbackPositionRef = useRef(initialSessionState?.playbackPositionMs ?? 0);
   const playbackDurationRef = useRef(0);
   const playbackLastUiUpdateRef = useRef(0);
   const scoreSeekPositionRef = useRef(0);
@@ -286,24 +301,57 @@ export default function PerformanceWorkspace({
   const seekingRef = useRef(false);
   const originalAudioRef = useRef<HTMLAudioElement | null>(null);
   const standardizedAudioRef = useRef<HTMLAudioElement | null>(null);
+  const scoreScrollProgressRef = useRef(initialSessionState?.scoreScrollProgress ?? 0);
+  const previousScoreRef = useRef(score);
+  const previousPlaybackRangeKeyRef = useRef<string | null>(null);
+  const skipInitialSelectionPositionRef = useRef((initialSessionState?.playbackPositionMs ?? 0) > 0);
   const [topbarTarget, setTopbarTarget] = useState<HTMLElement | null>(null);
   const [referenceEntries, setReferenceEntries] = useState<ResolvedReferenceCatalogEntry[]>([]);
   const [selectedReference, setSelectedReference] = useState<ReferenceInterpretation | null>(null);
   const [catalogLoadState, setCatalogLoadState] = useState<ReferenceLoadState>("idle");
   const [interpretationLoadState, setInterpretationLoadState] = useState<ReferenceLoadState>("idle");
   const [referenceError, setReferenceError] = useState<string | null>(null);
-  const [selectedReferenceId, setSelectedReferenceId] = useState<string | null>(null);
+  const [selectedReferenceId, setSelectedReferenceId] = useState<string | null>(
+    initialSessionState?.selectedReferenceId ?? null,
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isOriginalPlaying, setIsOriginalPlaying] = useState(false);
-  const [playbackPositionMs, setPlaybackPositionMs] = useState(0);
-  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>("standardized");
-  const [useRenderedStandardizedAudio, setUseRenderedStandardizedAudio] = useState(true);
-  const [dynamicsScaleMode, setDynamicsScaleMode] = useState<DynamicsScaleMode>(initialDynamicsScaleMode);
+  const [playbackPositionMs, setPlaybackPositionMs] = useState(initialSessionState?.playbackPositionMs ?? 0);
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(
+    initialSessionState?.playbackMode ?? "standardized",
+  );
+  const [useRenderedStandardizedAudio, setUseRenderedStandardizedAudio] = useState(
+    initialSessionState?.useRenderedStandardizedAudio ?? true,
+  );
+  const [dynamicsScaleMode, setDynamicsScaleMode] = useState<DynamicsScaleMode>(
+    initialSessionState?.dynamicsScaleMode ?? initialDynamicsScaleMode,
+  );
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const sessionStateRef = useRef<PerformanceWorkspaceSessionState>({
+    selectedReferenceId,
+    playbackPositionMs,
+    playbackMode,
+    useRenderedStandardizedAudio,
+    dynamicsScaleMode,
+    scoreScrollProgress: scoreScrollProgressRef.current,
+  });
+  sessionStateRef.current = {
+    selectedReferenceId,
+    playbackPositionMs,
+    playbackMode,
+    useRenderedStandardizedAudio,
+    dynamicsScaleMode,
+    scoreScrollProgress: scoreScrollProgressRef.current,
+  };
+  const handleScoreScrollProgressChange = useCallback((scoreScrollProgress: number) => {
+    scoreScrollProgressRef.current = scoreScrollProgress;
+    sessionStateRef.current = { ...sessionStateRef.current, scoreScrollProgress };
+    onSessionStateChange?.(sessionStateRef.current);
+  }, [onSessionStateChange]);
 
   useEffect(() => {
-    setTopbarTarget(document.getElementById("performance-topbar-controls"));
-  }, []);
+    setTopbarTarget(active ? document.getElementById("performance-topbar-controls") : null);
+  }, [active]);
 
   useEffect(() => {
     try {
@@ -314,13 +362,24 @@ export default function PerformanceWorkspace({
   }, [dynamicsScaleMode]);
 
   useEffect(() => {
-    onPromptContextChange?.(selectedReference ? {
+    onPromptContextChange?.(active && selectedReference ? {
       scoreId: selectedReference.score.scoreId,
       performerName: selectedReference.performerName,
       interpretationId: selectedReference.interpretationId,
     } : null);
     return () => onPromptContextChange?.(null);
-  }, [onPromptContextChange, selectedReference]);
+  }, [active, onPromptContextChange, selectedReference]);
+
+  useEffect(() => {
+    onSessionStateChange?.(sessionStateRef.current);
+  }, [
+    dynamicsScaleMode,
+    onSessionStateChange,
+    playbackMode,
+    playbackPositionMs,
+    selectedReferenceId,
+    useRenderedStandardizedAudio,
+  ]);
 
   const selectedGroups = useMemo(
     () => displayScore ? getSelectedGroups(displayScore, selection) : [],
@@ -365,7 +424,6 @@ export default function PerformanceWorkspace({
     const controller = new AbortController();
     setReferenceEntries([]);
     setSelectedReference(null);
-    setSelectedReferenceId(null);
     setReferenceError(null);
     if (!scoreIdentity) {
       setCatalogLoadState("idle");
@@ -377,7 +435,10 @@ export default function PerformanceWorkspace({
     void loadReferenceCatalogEntries(scoreIdentity, controller.signal)
       .then((items) => {
         setReferenceEntries(items);
-        setSelectedReferenceId(items[0]?.interpretationId ?? null);
+        setSelectedReferenceId((current) =>
+          current && items.some((item) => item.interpretationId === current)
+            ? current
+            : items[0]?.interpretationId ?? null);
         setCatalogLoadState("ready");
         if (items.length === 0) setInterpretationLoadState("ready");
       })
@@ -655,14 +716,35 @@ export default function PerformanceWorkspace({
     originalAudioRef.current?.pause();
     standardizedAudioRef.current?.pause();
   }, [cancelOriginalPlaybackFrame, cancelPlaybackFrame]);
+
   useEffect(() => {
+    if (active) return;
+    setOpenMenu(null);
+    seekingRef.current = false;
+    pausePlayback();
+    pauseOriginalPlayback();
+  }, [active, pauseOriginalPlayback, pausePlayback]);
+
+  useEffect(() => {
+    if (previousScoreRef.current === score) return;
+    previousScoreRef.current = score;
     resetPlaybackAt(0);
   }, [resetPlaybackAt, score]);
   useEffect(() => {
+    if (previousPlaybackRangeKeyRef.current == null) {
+      previousPlaybackRangeKeyRef.current = playbackRangeKey;
+      return;
+    }
+    if (previousPlaybackRangeKeyRef.current === playbackRangeKey) return;
+    previousPlaybackRangeKeyRef.current = playbackRangeKey;
     resetPlaybackAt(0);
   }, [playbackRangeKey, resetPlaybackAt]);
   useEffect(() => {
     if (selectionPlaybackPositionMs == null) return;
+    if (skipInitialSelectionPositionRef.current) {
+      skipInitialSelectionPositionRef.current = false;
+      return;
+    }
     resetPlaybackAt(selectionPlaybackPositionMs);
   }, [resetPlaybackAt, selectionPlaybackPositionMs]);
 
@@ -1127,6 +1209,8 @@ export default function PerformanceWorkspace({
           <ScoreViewer
             score={displayScore}
             scoreZoom={scoreZoom}
+            active={active}
+            initialScrollProgress={initialSessionState?.scoreScrollProgress}
             showScrollProgress={false}
             onScoreZoomLimitChange={onScoreZoomLimitChange}
             allowBoxSelect={allowBoxSelect}
@@ -1137,6 +1221,7 @@ export default function PerformanceWorkspace({
             selectedIds={selectedIds}
             loopGroupIds={EMPTY_GROUP_IDS}
             pressedNotes={EMPTY_PRESSED_NOTES}
+            onScrollProgressChange={handleScoreScrollProgressChange}
             onGroupSelect={onGroupSelect}
             onBoxSelect={onBoxSelect}
             onExpandSelectionToBothHands={onExpandSelectionToBothHands}

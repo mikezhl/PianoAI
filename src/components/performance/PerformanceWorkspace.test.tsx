@@ -7,6 +7,7 @@ import type { ReferenceInterpretation, ScoreIdentity } from "../../performance/t
 import type { ScoreData, SelectionState } from "../../types";
 import useScoreInteraction from "../../hooks/useScoreInteraction";
 import PerformanceWorkspace from "./PerformanceWorkspace";
+import { clearReferenceDataCache } from "../../performance/referenceCatalog";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,6 +28,8 @@ vi.mock("../ScoreViewer", () => ({
     followActive = false,
     showActiveCursor = false,
     performanceOverlay,
+    active,
+    initialScrollProgress,
     onGroupHover,
     onGroupSelect,
   }: {
@@ -35,6 +38,8 @@ vi.mock("../ScoreViewer", () => ({
     followActive?: boolean;
     showActiveCursor?: boolean;
     performanceOverlay?: PerformanceScoreOverlayConfig | null;
+    active?: boolean;
+    initialScrollProgress?: number;
     onGroupHover?: (groupId: string | null) => void;
     onGroupSelect?: (groupId: string, extend: boolean) => void;
   }) => createElement(
@@ -45,6 +50,8 @@ vi.mock("../ScoreViewer", () => ({
       "data-follow-active": String(followActive),
       "data-show-active-cursor": String(showActiveCursor),
       "data-performance-overlay": performanceOverlay ? "overview" : "",
+      "data-active": String(active ?? true),
+      "data-initial-scroll-progress": String(initialScrollProgress ?? 0),
       "data-dynamics-scale-mode": performanceOverlay?.dynamicsScaleMode ?? "",
       "data-group-hover-enabled": String(Boolean(onGroupHover)),
     },
@@ -352,6 +359,7 @@ function InteractiveWorkspace({ scoreData = score }: { scoreData?: ScoreData }) 
 }
 
 beforeEach(() => {
+  clearReferenceDataCache();
   installMemoryLocalStorage();
   window.localStorage.clear();
   document.getElementById("performance-topbar-controls")?.remove();
@@ -424,6 +432,41 @@ afterEach(() => {
 });
 
 describe("PerformanceWorkspace", () => {
+  it("restores the selected reference and playback session", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onSessionStateChange = vi.fn();
+    await act(async () => root.render(createElement(PerformanceWorkspace, {
+      ...workspaceProps(),
+      initialSessionState: {
+        selectedReferenceId: "two",
+        playbackPositionMs: 250,
+        playbackMode: "original",
+        useRenderedStandardizedAudio: false,
+        dynamicsScaleMode: "global",
+        scoreScrollProgress: 0.4,
+      },
+      onSessionStateChange,
+    })));
+    await vi.waitFor(() => {
+      expect(container.querySelector(".performance-workspace")?.getAttribute("data-reference-load-state"))
+        .toBe("ready");
+    });
+
+    expect(topbarTarget.querySelector('button[aria-label="专业演绎"]')?.textContent).toContain("Pianist Two");
+    expect(container.querySelector('[data-testid="score-viewer"]')?.getAttribute("data-initial-scroll-progress"))
+      .toBe("0.4");
+    expect(onSessionStateChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      selectedReferenceId: "two",
+      playbackPositionMs: 250,
+      playbackMode: "original",
+      useRenderedStandardizedAudio: false,
+      dynamicsScaleMode: "global",
+      scoreScrollProgress: 0.4,
+    }));
+    await act(async () => root.unmount());
+  });
+
   it("reports the selected pianist context and clears it on unmount", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);

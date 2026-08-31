@@ -46,70 +46,148 @@ export type ResolvedReferenceCatalogEntry = ReferenceInterpretationCatalogEntry 
   renderedAudio?: RenderedPerformanceAudio;
 };
 
+interface ReferenceCatalogPayload {
+  catalog: ReferenceInterpretationCatalog;
+  renderedCatalog: RenderedPerformanceCatalog;
+}
+
+let catalogPayloadPromise: Promise<ReferenceCatalogPayload> | null = null;
+const referenceEntriesCache = new Map<string, Promise<ResolvedReferenceCatalogEntry[]>>();
+const interpretationCache = new Map<string, Promise<ReferenceInterpretation>>();
+const MAX_CACHED_INTERPRETATIONS = 8;
+
+function scoreCacheKey(score: ScoreIdentity): string {
+  return `${score.scoreId}:${score.sourceHash}`;
+}
+
+function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  return new Promise<T>((resolve, reject) => {
+    const handleAbort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", handleAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", handleAbort));
+  });
+}
+
+function loadReferenceCatalogPayload(): Promise<ReferenceCatalogPayload> {
+  if (catalogPayloadPromise) return catalogPayloadPromise;
+  catalogPayloadPromise = Promise.all([
+    fetch(REFERENCE_CATALOG_URL),
+    fetch(RENDERED_PERFORMANCE_CATALOG_URL),
+  ]).then(async ([referenceResponse, renderedResponse]) => {
+    if (!referenceResponse.ok) {
+      throw new Error(`参考演绎目录加载失败（${referenceResponse.status}）`);
+    }
+    if (!renderedResponse.ok) {
+      throw new Error(`标准化演绎音频目录加载失败（${renderedResponse.status}）`);
+    }
+    const catalog = await referenceResponse.json() as ReferenceInterpretationCatalog;
+    const renderedCatalog = await renderedResponse.json() as RenderedPerformanceCatalog;
+    if (catalog.schemaVersion !== "2.1.0" || !Array.isArray(catalog.references)) {
+      throw new Error("参考演绎目录格式不受支持");
+    }
+    if (renderedCatalog.schemaVersion !== "1.0.0" || !Array.isArray(renderedCatalog.renders)) {
+      throw new Error("标准化演绎音频目录格式不受支持");
+    }
+    return { catalog, renderedCatalog };
+  }).catch((error) => {
+    catalogPayloadPromise = null;
+    throw error;
+  });
+  return catalogPayloadPromise;
+}
+
+export function clearReferenceDataCache(): void {
+  catalogPayloadPromise = null;
+  referenceEntriesCache.clear();
+  interpretationCache.clear();
+}
+
+function cacheInterpretation(
+  interpretationId: string,
+  promise: Promise<ReferenceInterpretation>,
+): Promise<ReferenceInterpretation> {
+  interpretationCache.delete(interpretationId);
+  interpretationCache.set(interpretationId, promise);
+  while (interpretationCache.size > MAX_CACHED_INTERPRETATIONS) {
+    const oldestId = interpretationCache.keys().next().value;
+    if (oldestId == null) break;
+    interpretationCache.delete(oldestId);
+  }
+  return promise;
+}
+
 export async function loadReferenceCatalogEntries(
   score: ScoreIdentity,
   signal?: AbortSignal,
 ): Promise<ResolvedReferenceCatalogEntry[]> {
-  const [referenceResponse, renderedResponse] = await Promise.all([
-    fetch(REFERENCE_CATALOG_URL, { signal }),
-    fetch(RENDERED_PERFORMANCE_CATALOG_URL, { signal }),
-  ]);
-  if (!referenceResponse.ok) {
-    throw new Error(`参考演绎目录加载失败（${referenceResponse.status}）`);
+  const key = scoreCacheKey(score);
+  let entriesPromise = referenceEntriesCache.get(key);
+  if (!entriesPromise) {
+    entriesPromise = loadReferenceCatalogPayload().then(({ catalog, renderedCatalog }) => {
+      const renderedByInterpretation = new Map(renderedCatalog.renders.map((render) => [
+        render.interpretationId,
+        {
+          ...render.audio,
+          url: renderedPerformanceAudioUrl(render.audio),
+        },
+      ]));
+      return catalog.references
+        .filter((reference) =>
+          reference.score.scoreId === score.scoreId
+          && reference.score.sourceHash === score.sourceHash,
+        )
+        .map((reference) => ({
+          ...reference,
+          renderedAudio: renderedByInterpretation.get(reference.interpretationId),
+        }));
+    }).catch((error) => {
+      referenceEntriesCache.delete(key);
+      throw error;
+    });
+    referenceEntriesCache.set(key, entriesPromise);
   }
-  if (!renderedResponse.ok) {
-    throw new Error(`标准化演绎音频目录加载失败（${renderedResponse.status}）`);
-  }
-  const catalog = await referenceResponse.json() as ReferenceInterpretationCatalog;
-  const renderedCatalog = await renderedResponse.json() as RenderedPerformanceCatalog;
-  if (catalog.schemaVersion !== "2.1.0" || !Array.isArray(catalog.references)) {
-    throw new Error("参考演绎目录格式不受支持");
-  }
-  if (renderedCatalog.schemaVersion !== "1.0.0" || !Array.isArray(renderedCatalog.renders)) {
-    throw new Error("标准化演绎音频目录格式不受支持");
-  }
-  const renderedByInterpretation = new Map(renderedCatalog.renders.map((render) => [
-    render.interpretationId,
-    {
-      ...render.audio,
-      url: renderedPerformanceAudioUrl(render.audio),
-    },
-  ]));
-  return catalog.references
-    .filter((reference) =>
-      reference.score.scoreId === score.scoreId
-      && reference.score.sourceHash === score.sourceHash,
-    )
-    .map((reference) => ({
-      ...reference,
-      renderedAudio: renderedByInterpretation.get(reference.interpretationId),
-    }));
+  return abortable(entriesPromise, signal);
 }
 
 export async function loadReferenceInterpretation(
   reference: ResolvedReferenceCatalogEntry,
   signal?: AbortSignal,
 ): Promise<ReferenceInterpretation> {
-  const interpretationUrl = referenceInterpretationUrl(reference.interpretationId);
-  const response = await fetch(interpretationUrl, { signal });
-  if (!response.ok) {
-    throw new Error(`参考演绎详情加载失败（${response.status}）`);
+  let interpretationPromise = interpretationCache.get(reference.interpretationId);
+  if (interpretationPromise) {
+    cacheInterpretation(reference.interpretationId, interpretationPromise);
+  } else {
+    interpretationPromise = fetch(referenceInterpretationUrl(reference.interpretationId))
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`参考演绎详情加载失败（${response.status}）`);
+        }
+        const detail = await response.json() as ScoreInterpretation;
+        if (
+          detail.schemaVersion !== "2.1.0"
+          || detail.interpretationId !== reference.interpretationId
+          || detail.score.scoreId !== reference.score.scoreId
+          || detail.score.sourceHash !== reference.score.sourceHash
+        ) {
+          throw new Error("参考演绎详情身份不匹配");
+        }
+        return {
+          ...reference,
+          ...detail,
+          audio: {
+            ...reference.audio,
+            url: referenceAudioUrl(reference.audio),
+          },
+        };
+      }).catch((error) => {
+        if (interpretationCache.get(reference.interpretationId) === interpretationPromise) {
+          interpretationCache.delete(reference.interpretationId);
+        }
+        throw error;
+      });
+    cacheInterpretation(reference.interpretationId, interpretationPromise);
   }
-  const detail = await response.json() as ScoreInterpretation;
-  if (
-    detail.schemaVersion !== "2.1.0"
-    || detail.interpretationId !== reference.interpretationId
-    || detail.score.scoreId !== reference.score.scoreId
-    || detail.score.sourceHash !== reference.score.sourceHash
-  ) {
-    throw new Error("参考演绎详情身份不匹配");
-  }
-  return {
-    ...reference,
-    ...detail,
-    audio: {
-      ...reference.audio,
-      url: referenceAudioUrl(reference.audio),
-    },
-  };
+  return abortable(interpretationPromise, signal);
 }

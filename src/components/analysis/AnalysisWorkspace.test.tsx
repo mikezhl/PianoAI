@@ -15,15 +15,19 @@ const audioMocks = vi.hoisted(() => ({
 vi.mock("../../lib/audio", () => audioMocks);
 vi.mock("./AnalysisNavigator", () => ({
   default: ({
+    tab,
     items,
+    selectedId,
     onSelect,
     onTogglePlay,
   }: {
+    tab: AnalysisTab;
     items: AnalysisViewItem[];
+    selectedId: string | null;
     onSelect: (id: string, rangeIndex?: number) => void;
     onTogglePlay: (id: string) => void;
     onTabChange: (tab: AnalysisTab) => void;
-  }) => createElement("div", null,
+  }) => createElement("div", { "data-testid": "navigator", "data-tab": tab, "data-selected-id": selectedId },
     createElement("button", {
       "data-testid": "play",
       onClick: () => onTogglePlay(items[0].id),
@@ -137,6 +141,40 @@ async function renderWorkspace() {
 }
 
 describe("AnalysisWorkspace range playback", () => {
+  it("restores and publishes the analysis session", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onSessionStateChange = vi.fn();
+    await act(async () => root.render(createElement(AnalysisWorkspace, {
+      score,
+      analysis,
+      loadState: "ready",
+      loadError: null,
+      scoreZoom: 1,
+      playbackBpm: 120,
+      initialSessionState: {
+        tab: "structure",
+        selectedId: "section-two",
+        selectedRangeIndex: 0,
+        selectedChordStepIndex: 2,
+        chordKeyboardExpanded: false,
+        mobileDetailOpen: false,
+        scrollTop: 180,
+      },
+      onSessionStateChange,
+    })));
+
+    expect(container.querySelector('[data-testid="navigator"]')?.getAttribute("data-selected-id"))
+      .toBe("section-two");
+    expect(container.querySelector('[data-testid="chord-step"]')?.textContent).toBe("2");
+    expect(onSessionStateChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      selectedId: "section-two",
+      selectedChordStepIndex: 2,
+      scrollTop: 180,
+    }));
+    await act(async () => root.unmount());
+  });
+
   it("waits for the selected range and starts pending playback once", async () => {
     const { container, root } = await renderWorkspace();
     await act(async () => (container.querySelector('[data-testid="play"]') as HTMLButtonElement).click());
