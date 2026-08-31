@@ -6,6 +6,7 @@ import { analysisPlaybackGroups } from "../../lib/analysis/playback";
 import { ticksToMilliseconds } from "../../lib/playbackTiming";
 import { scoreRangeToTickBounds } from "../../lib/scoreIdentity";
 import type { ScoreData } from "../../types";
+import AnalysisChordKeyboard from "./AnalysisChordKeyboard";
 import AnalysisDetailPanel from "./AnalysisDetailPanel";
 import AnalysisNavigator from "./AnalysisNavigator";
 import AnalysisScoreViewer from "./AnalysisScoreViewer";
@@ -40,6 +41,8 @@ export default function AnalysisWorkspace({
   const [tab, setTab] = useState<AnalysisTab>("structure");
   const [selectedId, setSelectedId] = useState<string | null>(analysis?.sections[0]?.id ?? null);
   const [selectedRangeIndex, setSelectedRangeIndex] = useState(0);
+  const [selectedChordStepIndex, setSelectedChordStepIndex] = useState(0);
+  const [chordKeyboardExpanded, setChordKeyboardExpanded] = useState(false);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playingItemId, setPlayingItemId] = useState<string | null>(null);
@@ -83,6 +86,8 @@ export default function AnalysisWorkspace({
     setTab("structure");
     setSelectedId(initialSectionId);
     setSelectedRangeIndex(0);
+    setSelectedChordStepIndex(0);
+    setChordKeyboardExpanded(false);
     setMobileDetailOpen(false);
     stopPlayback();
   }, [analysis?.score.id, initialSectionId, score]);
@@ -94,12 +99,15 @@ export default function AnalysisWorkspace({
     setTab(nextTab);
     setSelectedId(nextItems[0]?.id ?? null);
     setSelectedRangeIndex(0);
+    setSelectedChordStepIndex(0);
+    setChordKeyboardExpanded(false);
     stopPlayback();
   }
 
   function handleSelect(id: string, rangeIndex = 0) {
     setSelectedId(id);
     setSelectedRangeIndex(rangeIndex);
+    setSelectedChordStepIndex(0);
     stopPlayback();
   }
 
@@ -176,6 +184,9 @@ export default function AnalysisWorkspace({
     }
 
     stopPlayback();
+    if (selectedItem?.id !== id || selectedRangeIndex !== rangeIndex) {
+      setSelectedChordStepIndex(0);
+    }
     setSelectedId(id);
     setSelectedRangeIndex(rangeIndex);
     if (!targetRangeKey) {
@@ -207,9 +218,13 @@ export default function AnalysisWorkspace({
       : loadState === "error"
         ? loadError ?? "分析结果加载失败"
         : null;
+  const chordKeyboardVisible = chordKeyboardExpanded && selectedItem?.kind === "chord";
 
   return (
-    <section className="analysis-workspace" aria-label="乐谱分析模式">
+    <section
+      className={`analysis-workspace ${chordKeyboardVisible ? "chord-keyboard-expanded" : ""}`}
+      aria-label="乐谱分析模式"
+    >
       <AnalysisNavigator
         analysis={analysis}
         tab={tab}
@@ -234,10 +249,26 @@ export default function AnalysisWorkspace({
           rangeKey={rangeKey}
           isPlaying={isPlaying}
           playbackTick={playbackTick}
+          bottomOverlayOpen={chordKeyboardVisible}
           onSelect={handleSelect}
           onRenderReady={setRenderReadyKey}
         />
       </div>
+
+      <AnalysisChordKeyboard
+        item={selectedItem}
+        score={score}
+        range={selectedRange}
+        stepIndex={selectedChordStepIndex}
+        expanded={chordKeyboardExpanded}
+        onToggle={() => {
+          setChordKeyboardExpanded((current) => {
+            if (!current) setMobileDetailOpen(false);
+            return !current;
+          });
+        }}
+        onSelectStep={setSelectedChordStepIndex}
+      />
 
       <AnalysisDetailPanel
         analysis={analysis}
@@ -245,9 +276,15 @@ export default function AnalysisWorkspace({
         rangeIndex={selectedRangeIndex}
         metadata={analysis?.score ?? null}
         mobileOpen={mobileDetailOpen}
-        onToggleMobile={() => setMobileDetailOpen((current) => !current)}
+        onToggleMobile={() => {
+          setMobileDetailOpen((current) => {
+            if (!current) setChordKeyboardExpanded(false);
+            return !current;
+          });
+        }}
         onSelectRange={(rangeIndex) => {
           setSelectedRangeIndex(rangeIndex);
+          setSelectedChordStepIndex(0);
           stopPlayback();
         }}
       />

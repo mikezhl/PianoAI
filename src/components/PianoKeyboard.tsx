@@ -1,12 +1,24 @@
 import { useMemo } from "react";
 import { buildPianoKeys, uniqueMidis } from "../lib/piano";
 
-interface PianoKeyboardProps {
+interface PianoKeyboardBaseProps {
   targetNotes: number[];
   pressedNotes: number[];
-  onKeyPress: (midi: number) => void;
-  onKeyRelease: (midi: number) => void;
+  ariaLabel?: string;
 }
+
+type PianoKeyboardProps = PianoKeyboardBaseProps & (
+  | {
+      readOnly: true;
+      onKeyPress?: never;
+      onKeyRelease?: never;
+    }
+  | {
+      readOnly?: false;
+      onKeyPress: (midi: number) => void;
+      onKeyRelease: (midi: number) => void;
+    }
+);
 
 const keys = buildPianoKeys();
 const whiteKeys = keys.filter((key) => !key.isBlack);
@@ -26,13 +38,20 @@ function getKeyClasses(midi: number, targetSet: Set<number>, pressedSet: Set<num
     .join(" ");
 }
 
-export default function PianoKeyboard({ targetNotes, pressedNotes, onKeyPress, onKeyRelease }: PianoKeyboardProps) {
+export default function PianoKeyboard({
+  targetNotes,
+  pressedNotes,
+  onKeyPress,
+  onKeyRelease,
+  readOnly = false,
+  ariaLabel = "钢琴键盘",
+}: PianoKeyboardProps) {
   const targetSet = useMemo(() => new Set(targetNotes), [targetNotes]);
   const pressedSet = useMemo(() => new Set(pressedNotes), [pressedNotes]);
   const labels = useMemo(() => new Set(uniqueMidis(targetNotes)), [targetNotes]);
 
   return (
-    <section className="keyboard-shell" aria-label="钢琴键盘">
+    <section className={`keyboard-shell ${readOnly ? "read-only" : ""}`} aria-label={ariaLabel}>
       <div className="keyboard">
         <div className="white-key-row">
           {whiteKeys.map((key) => {
@@ -46,13 +65,15 @@ export default function PianoKeyboard({ targetNotes, pressedNotes, onKeyPress, o
                 style={{ width: `${whiteWidth}%` }}
                 tabIndex={-1}
                 aria-label={key.name}
+                disabled={readOnly}
                 onPointerDown={(event) => {
+                  if (readOnly) return;
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  onKeyPress(key.midi);
+                  onKeyPress?.(key.midi);
                 }}
-                onPointerUp={() => onKeyRelease(key.midi)}
-                onPointerCancel={() => onKeyRelease(key.midi)}
-                onLostPointerCapture={() => onKeyRelease(key.midi)}
+                onPointerUp={() => onKeyRelease?.(key.midi)}
+                onPointerCancel={() => onKeyRelease?.(key.midi)}
+                onLostPointerCapture={() => onKeyRelease?.(key.midi)}
               >
                 {labels.has(key.midi) ? <span>{key.name}</span> : null}
               </button>
@@ -75,13 +96,15 @@ export default function PianoKeyboard({ targetNotes, pressedNotes, onKeyPress, o
                 }}
                 tabIndex={-1}
                 aria-label={key.name}
+                disabled={readOnly}
                 onPointerDown={(event) => {
+                  if (readOnly) return;
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  onKeyPress(key.midi);
+                  onKeyPress?.(key.midi);
                 }}
-                onPointerUp={() => onKeyRelease(key.midi)}
-                onPointerCancel={() => onKeyRelease(key.midi)}
-                onLostPointerCapture={() => onKeyRelease(key.midi)}
+                onPointerUp={() => onKeyRelease?.(key.midi)}
+                onPointerCancel={() => onKeyRelease?.(key.midi)}
+                onLostPointerCapture={() => onKeyRelease?.(key.midi)}
               >
                 {labels.has(key.midi) ? <span>{key.name}</span> : null}
               </button>

@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScoreRange } from "../../analysis/types";
 import type { ScoreData } from "../../types";
-import AnalysisScoreViewer, { analysisRenderMeasureRange } from "./AnalysisScoreViewer";
+import AnalysisScoreViewer, {
+  analysisRenderMeasureRange,
+  selectedRangeScrollTop,
+} from "./AnalysisScoreViewer";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -127,6 +130,20 @@ describe("analysis render measure range", () => {
       drawFromMeasureNumber: 3,
       drawUpToMeasureNumber: 4,
     });
+  });
+});
+
+describe("analysis selected range scrolling", () => {
+  it("keeps the current scroll position when the target is fully visible", () => {
+    expect(selectedRangeScrollTop(200, 500, 240, 180)).toBeNull();
+  });
+
+  it("moves the target into view when it extends beyond the visible area", () => {
+    expect(selectedRangeScrollTop(200, 500, 640, 120)).toBe(520);
+  });
+
+  it("uses the unobscured height when a bottom overlay is open", () => {
+    expect(selectedRangeScrollTop(200, 280, 400, 120)).toBeCloseTo(332.8);
   });
 });
 

@@ -26,6 +26,7 @@ interface AnalysisScoreViewerProps {
   rangeKey: string | null;
   isPlaying: boolean;
   playbackTick: number | null;
+  bottomOverlayOpen?: boolean;
   onSelect: (id: string, rangeIndex: number) => void;
   onRenderReady: (rangeKey: string | null) => void;
 }
@@ -119,6 +120,20 @@ interface ChunkRenderController {
 function parseSvgDimension(value: string | null): number {
   const parsed = Number.parseFloat(value ?? "");
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function selectedRangeScrollTop(
+  currentScrollTop: number,
+  visibleHeight: number,
+  targetTop: number,
+  targetHeight: number,
+): number | null {
+  const visibleBottom = currentScrollTop + Math.max(0, visibleHeight);
+  const targetBottom = targetTop + targetHeight;
+  if (targetTop >= currentScrollTop && targetBottom <= visibleBottom) {
+    return null;
+  }
+  return Math.max(0, targetTop - visibleHeight * 0.24);
 }
 
 function withUntransformedApp<T>(element: HTMLElement, measure: () => T): T {
@@ -389,6 +404,7 @@ export default function AnalysisScoreViewer({
   rangeKey,
   isPlaying,
   playbackTick,
+  bottomOverlayOpen = false,
   onSelect,
   onRenderReady,
 }: AnalysisScoreViewerProps) {
@@ -949,19 +965,36 @@ export default function AnalysisScoreViewer({
   }, [chunks, score]);
 
   useEffect(() => {
-    if (!selectedId || !rangeKey || lastScrolledRangeKeyRef.current === rangeKey) {
+    const scrollRequestKey = rangeKey ? `${rangeKey}:${bottomOverlayOpen ? "overlay" : "clear"}` : null;
+    if (!selectedId || !scrollRequestKey || lastScrolledRangeKeyRef.current === scrollRequestKey) {
       return;
     }
-    const target = overlaySegments.find(
+    const targets = overlaySegments.filter(
       (segment) => segment.item.id === selectedId && segment.rangeIndex === selectedRangeIndex,
     );
     const scroll = scrollRef.current;
-    if (!target || !scroll) {
+    if (targets.length === 0 || !scroll) {
       return;
     }
-    lastScrolledRangeKeyRef.current = rangeKey;
-    scroll.scrollTop = Math.max(0, target.y - scroll.clientHeight * 0.24);
-  }, [overlaySegments, rangeKey, selectedId, selectedRangeIndex]);
+    lastScrolledRangeKeyRef.current = scrollRequestKey;
+    const controls = bottomOverlayOpen
+      ? scroll.closest(".analysis-workspace")?.querySelector<HTMLElement>(".analysis-chord-keyboard-controls")
+      : null;
+    const visibleHeight = controls
+      ? Math.max(0, Math.min(scroll.clientHeight, controls.offsetTop))
+      : scroll.clientHeight;
+    const targetTop = Math.min(...targets.map((target) => target.y));
+    const targetBottom = Math.max(...targets.map((target) => target.y + target.height));
+    const nextScrollTop = selectedRangeScrollTop(
+      scroll.scrollTop,
+      visibleHeight,
+      targetTop,
+      targetBottom - targetTop,
+    );
+    if (nextScrollTop != null) {
+      scroll.scrollTop = nextScrollTop;
+    }
+  }, [bottomOverlayOpen, overlaySegments, rangeKey, selectedId, selectedRangeIndex]);
 
   useEffect(() => {
     if (!playbackCursor) {

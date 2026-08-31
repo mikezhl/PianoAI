@@ -28,9 +28,28 @@ vi.mock("./AnalysisNavigator", () => ({
       "data-testid": "play",
       onClick: () => onTogglePlay(items[0].id),
     }),
+    items[1] ? createElement("button", {
+      "data-testid": "play-second",
+      onClick: () => onTogglePlay(items[1].id),
+    }) : null,
     createElement("button", {
       "data-testid": "select",
       onClick: () => onSelect(items[0].id, 0),
+    }),
+  ),
+}));
+vi.mock("./AnalysisChordKeyboard", () => ({
+  default: ({
+    stepIndex,
+    onSelectStep,
+  }: {
+    stepIndex: number;
+    onSelectStep: (stepIndex: number) => void;
+  }) => createElement("div", null,
+    createElement("span", { "data-testid": "chord-step" }, String(stepIndex)),
+    createElement("button", {
+      "data-testid": "set-chord-step",
+      onClick: () => onSelectStep(2),
     }),
   ),
 }));
@@ -79,6 +98,11 @@ const analysis = {
     id: "section",
     label: "Section",
     summary: "Summary",
+    range,
+  }, {
+    id: "section-two",
+    label: "Section two",
+    summary: "Summary two",
     range,
   }],
   motifFamilies: [],
@@ -133,6 +157,16 @@ describe("AnalysisWorkspace range playback", () => {
     await act(async () => (container.querySelector('[data-testid="select"]') as HTMLButtonElement).click());
     await act(async () => (container.querySelector('[data-testid="ready"]') as HTMLButtonElement).click());
     expect(audioMocks.playScoreRange).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+  });
+
+  it("resets the chord step when playback selects a different item", async () => {
+    const { container, root } = await renderWorkspace();
+    await act(async () => (container.querySelector('[data-testid="set-chord-step"]') as HTMLButtonElement).click());
+    expect(container.querySelector('[data-testid="chord-step"]')?.textContent).toBe("2");
+
+    await act(async () => (container.querySelector('[data-testid="play-second"]') as HTMLButtonElement).click());
+    expect(container.querySelector('[data-testid="chord-step"]')?.textContent).toBe("0");
     await act(async () => root.unmount());
   });
 });

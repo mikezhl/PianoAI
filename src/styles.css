@@ -2040,6 +2040,14 @@ button:focus-visible {
   background: #ffffff;
 }
 
+.keyboard-shell.read-only .piano-key {
+  cursor: default;
+}
+
+.keyboard-shell.read-only .piano-key:disabled {
+  opacity: 1;
+}
+
 .keyboard {
   position: relative;
   width: 100%;
@@ -2182,6 +2190,7 @@ button:focus-visible {
   --analysis-item-text: var(--ink);
   --analysis-item-secondary: var(--muted);
   --analysis-item-radius: 8px;
+  --analysis-keyboard-safe-area: calc(var(--keyboard-height) + var(--controls-gap) + 64px);
   position: relative;
   display: grid;
   grid-template-columns: 258px minmax(0, 1fr) 334px;
@@ -2415,6 +2424,71 @@ button:focus-visible {
   min-height: 0;
   overflow: hidden;
   background: #f1f3f6;
+}
+
+.analysis-chord-keyboard-dock {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.analysis-chord-keyboard-controls {
+  z-index: 2;
+}
+
+.analysis-chord-keyboard-controls .practice-play-button,
+.analysis-chord-keyboard-controls .practice-step-button {
+  pointer-events: auto;
+}
+
+.analysis-chord-keyboard-toggle {
+  display: grid;
+  padding: 0;
+  line-height: 0;
+  place-items: center;
+}
+
+.analysis-chord-keyboard-toggle svg {
+  display: block;
+  margin: 0;
+  transform: none;
+}
+
+.analysis-chord-keyboard-dock.collapsed .analysis-chord-keyboard-controls {
+  bottom: 12px;
+}
+
+.analysis-chord-keyboard-surface {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--keyboard-height);
+  background: #ffffff;
+  pointer-events: auto;
+}
+
+.analysis-chord-keyboard-surface .keyboard-shell {
+  height: 100%;
+  overflow: hidden;
+}
+
+.analysis-chord-keyboard-surface .keyboard {
+  min-height: 0;
+}
+
+.analysis-workspace.chord-keyboard-expanded .analysis-item-list,
+.analysis-workspace.chord-keyboard-expanded .analysis-detail-scroll,
+.analysis-workspace.chord-keyboard-expanded .analysis-score-stage {
+  padding-bottom: var(--analysis-keyboard-safe-area);
+}
+
+.analysis-workspace.chord-keyboard-expanded .analysis-item-list,
+.analysis-workspace.chord-keyboard-expanded .analysis-detail-scroll,
+.analysis-workspace.chord-keyboard-expanded .analysis-score-scroll {
+  scroll-padding-bottom: var(--analysis-keyboard-safe-area);
 }
 
 .analysis-status-banner {
@@ -3162,8 +3236,18 @@ button:focus-visible {
 }
 
 .app-shell[data-app-mode="analysis"][data-size-class="compact"] .analysis-workspace {
-  grid-template-columns: clamp(180px, calc(var(--viewport-long-edge) * 0.25), 220px) minmax(0, 1fr);
+  --analysis-navigator-width: clamp(180px, calc(var(--viewport-long-edge) * 0.25), 220px);
+  grid-template-columns: var(--analysis-navigator-width) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+}
+
+.app-shell[data-app-mode="analysis"][data-size-class="compact"] .analysis-chord-keyboard-dock.collapsed .analysis-chord-keyboard-controls {
+  bottom: 66px;
+}
+
+.app-shell[data-app-mode="analysis"][data-size-class="compact"] .analysis-workspace.chord-keyboard-expanded .analysis-detail {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .app-shell[data-app-mode="analysis"][data-size-class="compact"] .analysis-navigator {
