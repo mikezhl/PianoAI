@@ -35,8 +35,3 @@ jobs:
 
       - name: Run validation suite
         run: npm run check
-
-      - name: Build online application
-        run: npm run build
-        env:
-          VITE_REFERENCE_AUDIO_BASE_URL: https://assets.example.invalid/

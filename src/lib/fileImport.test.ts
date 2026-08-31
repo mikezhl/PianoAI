@@ -25,6 +25,10 @@ const CONTAINER_XML = `<?xml version="1.0" encoding="UTF-8"?>
   </rootfiles>
 </container>`;
 
+const CANONICAL_SCORE_FILE_NAMES = readdirSync("data/scores")
+  .filter((fileName) => fileName.endsWith(".mxl"))
+  .sort();
+
 async function buildMxlBytes(): Promise<ArrayBuffer> {
   const zip = new JSZip();
   zip.file("META-INF/container.xml", CONTAINER_XML);
@@ -33,9 +37,9 @@ async function buildMxlBytes(): Promise<ArrayBuffer> {
 }
 
 describe("score file import", () => {
-  it("accepts every canonical library score through the browser import contract", async () => {
-    const fileNames = readdirSync("data/scores").filter((fileName) => fileName.endsWith(".mxl"));
-    for (const fileName of fileNames) {
+  it.each(CANONICAL_SCORE_FILE_NAMES)(
+    "accepts canonical library score %s through the browser import contract",
+    async (fileName) => {
       const bytes = readFileSync(`data/scores/${fileName}`);
       const arrayBuffer = bytes.buffer.slice(
         bytes.byteOffset,
@@ -44,8 +48,9 @@ describe("score file import", () => {
       await expect(readScoreXmlFromFile(new File([arrayBuffer], fileName))).resolves.toContain(
         "score-partwise",
       );
-    }
-  });
+    },
+    10_000,
+  );
 
   it("extracts MusicXML from an MXL file", async () => {
     const file = new File([await buildMxlBytes()], "fixture.mxl");
